@@ -5,18 +5,18 @@ import { checkoutUrl, type Order } from "@/lib/payment/groble";
 import { buildReport, type ReportInput } from "@/lib/report/aggregate";
 import type {
   Answers,
-  CharacterText,
-  Domain,
+  CharacterText,
   Parts,
   QuestionId,
   Report,
   Resident,
   Village,
 } from "@/lib/types";
-import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
+import { choiceText, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
 import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
-import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
+import { analysisInProgress, runAnalysis } from "./analysis-job";
+import { characterTextWithLlm, llmEnabled } from "./llm";
 import { adminConfigured, uidFromIdToken } from "./firebase-admin";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
@@ -392,94 +392,51 @@ function normalizeReport(report: Report): Report {
   };
 }
 
-/** 다른 요청이 분석을 쓰는 중이라고 보는 시간. 이보다 오래되면 멈춘 것으로 보고 다시 쓴다 */
-const ANALYSIS_STALE_MS = 90_000;
-
 /**
- * 분석 본문을 쓴다 (Opus, 수십 초). 이미 있거나 다른 요청이 쓰는 중이면 지금 리포트를 그대로 돌려준다.
- * 실패하면 failed 로 표시하고, 화면은 집계만으로 된 기본 리포트를 보여 주며 다시 시도할 수 있다.
+ * 분석 본문을 쓰게 한다. 이미 있거나 쓰는 중이면 지금 리포트를 그대로 돌려준다.
+ * - 배포: Netlify 백그라운드 함수를 깨우고 바로 "쓰는 중"을 돌려준다 (Next 서버 함수는 스트리밍이라 10초 제한이 있어
+ *   요청 안에서 30초짜리 작성을 기다리면 잘린다). 화면은 몇 초마다 상태를 다시 읽는다.
+ * - 로컬 개발(ANALYSIS_TRIGGER_SECRET 없음): 요청 안에서 바로 쓴다.
+ * @param origin 이 요청의 사이트 주소 (백그라운드 함수 주소를 만들 때)
  */
 export async function analyzeReport(
   villageId: string,
   cred: OwnerCred,
+  origin?: string,
 ): Promise<Report | null> {
   const report = await getReport(villageId, cred);
   if (!report || report.analysisStatus === "ready") return report;
 
-  const store = await getStore();
-  if (!llmEnabled()) {
-    // 키가 없으면 쓸 수 없다. 기다리지 않게 실패로 표시해 기본 리포트를 보여 준다
-    if (report.analysisStatus === "pending") {
-      await store.saveAnalysis(villageId, report.version, null, null);
+  const secret = process.env.ANALYSIS_TRIGGER_SECRET?.trim();
+  if (secret && origin && llmEnabled()) {
+    if (!analysisInProgress(report)) {
+      await triggerBackgroundAnalysis(origin, secret, villageId, report.version);
     }
-    return { ...report, analysisStatus: "failed" };
+    return { ...report, analysisStatus: "pending" };
   }
-  const claimed = await store.claimAnalysis(
-    villageId,
-    report.version,
-    Date.now(),
-    ANALYSIS_STALE_MS,
-  );
-  if (!claimed) return { ...report, analysisStatus: "pending" };
 
-  const village = await store.getVillage(villageId);
-  const ownerName = village?.ownerName ?? "마을 주인";
-  const started = Date.now();
-  const analysis = await analysisWithLlm(ownerName, analysisInput(report, ownerName));
-  const analysisMs = Date.now() - started;
-  console.log(`[report] ${villageId} v${report.version} 분석 ${analysis ? "완료" : "실패"} ${analysisMs}ms`);
-  await store.saveAnalysis(villageId, report.version, analysis, analysisMs);
-  return {
-    ...report,
-    analysis,
-    analysisStatus: analysis ? "ready" : "failed",
-    analysisStartedAt: null,
-    analysisFinishedAt: started + analysisMs,
-    analysisMs,
-  };
+  await runAnalysis(villageId, report.version);
+  return getReport(villageId, cred);
 }
 
-const percent = (value: number) => `${Math.round(value * 100)}%`;
-
-/**
- * 분석에 넘기는 집계. 숫자는 전부 코드가 계산한 것이다.
- * - 키는 띄어쓴 한국어로 쓴다 (모델이 키 이름을 본문에 그대로 옮겨 쓴다)
- * - 일치도는 "61%" 문자열로 (소수로 넘기면 본문에 0.61로 나온다)
- * - 문항·선택지는 id 대신 문구로
- */
-function analysisInput(report: Report, ownerName: string): Record<string, unknown> {
-  const sc = report.specialCharacter;
-  const distribution: Record<string, Record<string, number>> = {};
-  for (const [id, counts] of Object.entries(report.stats) as [QuestionId, Record<string, number>][]) {
-    distribution[questionText(id, ownerName)] = Object.fromEntries(
-      Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([choiceId, n]) => [choiceText(id, choiceId, ownerName), n]),
-    );
+/** 백그라운드 함수를 깨운다. 함수는 바로 202를 돌려주고 뒤에서 쓴다 */
+async function triggerBackgroundAnalysis(
+  origin: string,
+  secret: string,
+  villageId: string,
+  version: number,
+) {
+  try {
+    const res = await fetch(`${origin}/.netlify/functions/analyze-report-background`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-trigger-secret": secret },
+      body: JSON.stringify({ villageId, version }),
+      signal: AbortSignal.timeout(5000),
+    });
+    console.log(`[report] ${villageId} v${version} 백그라운드 분석 요청 ${res.status}`);
+  } catch (error) {
+    console.error("[report] 백그라운드 분석 요청 실패", error instanceof Error ? error.message : error);
   }
-  return {
-    "주인": ownerName,
-    "응답한 친구 수": report.residentCount,
-    "문항별 분포": distribution,
-    "영역별 일치도": Object.fromEntries(
-      (Object.entries(sc.domainMatch) as [Domain, number][]).map(([d, v]) => [
-        DOMAIN_LABEL[d],
-        percent(v),
-      ]),
-    ),
-    "전체 일치도": percent(sc.overallMatch),
-    "의견이 갈린 문항": report.splitQuestions.map((s) => ({
-      "문항": questionText(s.questionId, ownerName),
-      "상위 응답": s.top.map((t) => ({
-        "응답": choiceText(s.questionId, t.choiceId, ownerName),
-        "인원": t.count,
-      })),
-    })),
-    "친구들이 꼽은 명장면": report.scenes.map((scene) => ({
-      "장면": scene.text,
-      "꼽은 친구 수": scene.count,
-    })),
-  };
 }
 
 /**

@@ -21,7 +21,7 @@ type ReportState =
 
 /** 다른 요청이 분석을 쓰는 중일 때 다시 확인하는 간격과 최대 시간 */
 const POLL_MS = 4000;
-const POLL_LIMIT_MS = 120_000;
+const POLL_LIMIT_MS = 180_000;
 
 /** 지난 버전 목록과 "다시 받기" 안내 (리포트 위쪽) */
 function ReportVersionsBar({
@@ -85,6 +85,8 @@ function UnlockedReport({
 }) {
   const [state, setState] = useState<ReportState>({ status: "loading" });
   const [retrying, setRetrying] = useState(false);
+  /** 분석을 기다리는 시간을 넘김 */
+  const [slow, setSlow] = useState(false);
   const [versions, setVersions] = useState<ReportVersionInfo[]>([]);
   /** 보고 있는 지난 버전 (null 이면 최신) */
   const [older, setOlder] = useState<{ version: number; report: Report | null } | null>(null);
@@ -128,12 +130,16 @@ function UnlockedReport({
       try {
         let report = await getReport(villageId, ownerToken);
         show(report);
-        // 분석 본문이 아직 없으면 쓰기를 요청한다 (수십 초). 다른 요청이 쓰는 중이면 끝날 때까지 기다린다
+        // 분석 본문이 아직 없으면 쓰기를 요청하고(배포에서는 서버가 백그라운드 작성을 깨우고 바로 돌아온다),
+        // 다 쓸 때까지 몇 초마다 상태를 다시 읽는다
         while (!cancelled && report?.analysisStatus === "pending") {
           report = await analyzeReport(villageId, ownerToken);
           show(report);
           if (report?.analysisStatus !== "pending") break;
-          if (Date.now() - started > POLL_LIMIT_MS) break;
+          if (Date.now() - started > POLL_LIMIT_MS) {
+            if (!cancelled) setSlow(true);
+            break;
+          }
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
           report = await getReport(villageId, ownerToken);
           show(report);
@@ -173,7 +179,7 @@ function UnlockedReport({
     );
   }
   if (state.report.analysisStatus === "pending") {
-    return <WritingReport ownerName={ownerName} report={state.report} />;
+    return <WritingReport ownerName={ownerName} report={state.report} slow={slow} />;
   }
   // 방금 새 버전이 만들어졌을 수 있어서, 마을 정보가 아니라 불러온 최신 리포트의 주민 수로 계산한다
   const newCount = Math.max(0, residentCount - state.report.residentCount);
@@ -207,7 +213,16 @@ function UnlockedReport({
 }
 
 /** 분석 글을 쓰는 동안 보여 주는 화면 */
-function WritingReport({ ownerName, report }: { ownerName: string; report: Report }) {
+function WritingReport({
+  ownerName,
+  report,
+  slow = false,
+}: {
+  ownerName: string;
+  report: Report;
+  /** 기다리는 시간을 넘겼을 때 */
+  slow?: boolean;
+}) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
       <SpecialCard
@@ -220,7 +235,11 @@ function WritingReport({ ownerName, report }: { ownerName: string; report: Repor
         <p className="font-semibold">
           친구 {report.residentCount}명의 답으로 {ownerName}님 리포트를 쓰고 있어요
         </p>
-        <p className="text-sm text-stone-600">1분 정도 걸려요. 이 화면을 열어 두면 다 쓰는 대로 보여 드려요.</p>
+        <p className="text-sm text-stone-600">
+          {slow
+            ? "생각보다 오래 걸리고 있어요. 잠시 후 이 화면을 다시 열어 주세요."
+            : "1분 정도 걸려요. 이 화면을 열어 두면 다 쓰는 대로 보여 드려요."}
+        </p>
       </div>
     </main>
   );

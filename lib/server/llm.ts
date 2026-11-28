@@ -1,4 +1,4 @@
-import "server-only";
+// "server-only" 를 쓰지 않는다: Netlify 백그라운드 함수(analysis-job)도 이 파일을 불러온다. 서버 코드에서만 불러올 것
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
