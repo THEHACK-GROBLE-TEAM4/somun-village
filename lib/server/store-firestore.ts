@@ -2,7 +2,15 @@ import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import type { Report, Resident, Village } from "@/lib/types";
-import type { RedeemResult, ResidentPrivate, Store } from "./store";
+import { createHash } from "node:crypto";
+import { decidePaymentEvent, type Order } from "@/lib/payment/groble";
+import {
+  orderLookup,
+  type PaymentEventRecord,
+  type RedeemResult,
+  type ResidentPrivate,
+  type Store,
+} from "./store";
 
 /**
  * Firestore 구조
@@ -12,6 +20,8 @@ import type { RedeemResult, ResidentPrivate, Store } from "./store";
  * - villages/{id}/reports/v{version}   리포트 (주인만)
  * - villageSecrets/{id}                관리용 토큰의 해시
  * - unlocks/{code}                     1회용 잠금 해제 코드 { product, villageId, usedAt }
+ * - orders/{id}                        결제 주문 (pending → paid → refunded)
+ * - paymentEvents/{sha256(key)}        받은 그로블 웹훅 기록과 원문
  *
  * 브라우저는 Firestore에 직접 접근하지 않는다 (firestore.rules 에서 전부 거절).
  */
@@ -120,6 +130,77 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
         if (snap.exists) return snap.data() as Report;
         tx.create(ref, report);
         return report;
+      });
+    },
+
+    async createOrder(order) {
+      await db.collection("orders").doc(order.id).create(order);
+    },
+
+    async processPaymentEvent(event, payload) {
+      const orders = db.collection("orders");
+      // 웹훅 key 에 "/" 같은 문자가 올 수 있어 해시를 문서 id 로 쓴다
+      const eventRef = db
+        .collection("paymentEvents")
+        .doc(createHash("sha256").update(event.key).digest("hex"));
+
+      return db.runTransaction(async (tx) => {
+        // 트랜잭션은 읽기를 모두 끝낸 뒤에 쓴다
+        const seen = await tx.get(eventRef);
+        if (seen.exists) {
+          return { ...(seen.data() as PaymentEventRecord), result: "duplicate" as const, note: null };
+        }
+
+        const lookup = orderLookup(event);
+        let order: Order | null = null;
+        if (lookup?.by === "id") {
+          const snap = await tx.get(orders.doc(lookup.value));
+          order = snap.exists ? (snap.data() as Order) : null;
+        } else if (lookup?.by === "merchantUid") {
+          const snap = await tx.get(orders.where("merchantUid", "==", lookup.value).limit(1));
+          order = snap.empty ? null : (snap.docs[0].data() as Order);
+        }
+
+        let otherPaid = 0;
+        let village: Village | null = null;
+        const villageRef = order ? villages.doc(order.villageId) : null;
+        if (order && villageRef) {
+          const [paid, villageSnap] = await Promise.all([
+            tx.get(orders.where("villageId", "==", order.villageId).where("status", "==", "paid")),
+            tx.get(villageRef),
+          ]);
+          otherPaid = paid.docs.filter((d) => d.id !== order.id).length;
+          village = villageSnap.exists ? (villageSnap.data() as Village) : null;
+        }
+
+        const now = Date.now();
+        const decision = decidePaymentEvent(event, order, otherPaid, now);
+
+        if (order && decision.order) tx.update(orders.doc(order.id), decision.order);
+        if (village && villageRef) {
+          if (decision.reportVersion === 1 && village.reportVersion < 1) {
+            tx.update(villageRef, { reportVersion: 1 });
+          }
+          if (decision.reportVersion === 0 && village.reportVersion !== 0) {
+            tx.update(villageRef, { reportVersion: 0 });
+          }
+        }
+
+        const record: PaymentEventRecord = {
+          key: event.key,
+          type: event.type,
+          result: decision.result,
+          note: decision.note,
+          orderId: order?.id ?? null,
+          villageId: order?.villageId ?? null,
+          receivedAt: now,
+        };
+        // 원문은 문자열로 둔다 (Firestore는 배열 안의 배열 같은 모양을 저장하지 못한다)
+        tx.create(eventRef, {
+          ...record,
+          payload: JSON.stringify(payload).slice(0, 200_000),
+        });
+        return record;
       });
     },
   };

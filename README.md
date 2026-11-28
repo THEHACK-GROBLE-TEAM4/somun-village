@@ -9,7 +9,7 @@ npm install
 npm run dev     # http://localhost:3000
 npm run lint
 npm run build
-npm test        # 리포트 집계 테스트
+npm test        # 리포트 집계·결제 반영 테스트
 ```
 
 ## 담당
@@ -31,6 +31,8 @@ npm test        # 리포트 집계 테스트
 | `app/v/[villageId]/owner/` | 마을 관리 (관리용 비밀 링크로 들어오는 곳) | A |
 | `app/api/` | 서버 API | A |
 | `app/_components/` | 공용 버튼·카드 등 | A (B도 가져다 써도 됨) |
+| `lib/payment/` | 그로블 결제창 링크·웹훅 서명·반영 규칙(순수 함수·테스트) | A |
+| `app/api/webhooks/groble/` | 그로블 웹훅 받는 곳 | A |
 | `lib/report/` | 리포트 집계(순수 함수·테스트), id→문구 변환 | A |
 | `lib/server/` | 서버 전용: 저장소(Firestore / 로컬 파일), 검증, 필터 | A |
 | `lib/owner.ts`, `lib/useOwnerVillage.ts` | 관리용 토큰 보관, 주인 확인 | A |
@@ -73,6 +75,15 @@ npm test        # 리포트 집계 테스트
 | `getReport(villageId, ownerToken)` | 최신 리포트. 잠겨 있으면 `null`. 해제 뒤 처음 열 때 그 시점 응답으로 만들어 저장하고, 이후엔 저장된 것을 돌려준다 |
 
 모두 브라우저에서 불러야 한다 (클라이언트 컴포넌트의 이벤트나 effect 안).
+
+## 결제 (그로블)
+
+1. 마을 주인이 결제 버튼을 누르면 서버가 주문을 만들고, `GROBLE_CHECKOUT_URL` 뒤에 `?ref=주문id`를 붙인 결제창을 새 탭으로 연다.
+2. 결제가 끝나면 그로블이 `POST /api/webhooks/groble` 로 웹훅을 보낸다. 서명(`GROBLE_WEBHOOK_SECRET`)을 확인하고 `sellerReference`(= 주문 id)로 주문을 찾아 마을을 연다.
+3. 결제 화면은 3초마다 마을을 확인하다가 열리면 리포트로 넘어간다.
+4. 전체 환불 웹훅이 오면 주문을 환불 처리하고 마을을 다시 잠근다. 부분 환불·환불 요청·금액 불일치·ref 없는 결제는 반영하지 않고 `paymentEvents`에 "확인 필요"로 남긴다.
+
+코드 입력은 운영자가 직접 만들어 준 1회용 코드(Firestore `unlocks/{코드}`)용 예비 수단이다. 그로블 자동 전달 내용에 코드를 넣으면 모든 구매자가 같은 코드를 받으므로 넣지 않는다.
 
 ## 문서
 

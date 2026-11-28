@@ -2,7 +2,14 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import type { Report, Resident, Village } from "@/lib/types";
-import type { RedeemResult, ResidentPrivate, Store } from "./store";
+import { decidePaymentEvent, type Order } from "@/lib/payment/groble";
+import {
+  orderLookup,
+  type PaymentEventRecord,
+  type RedeemResult,
+  type ResidentPrivate,
+  type Store,
+} from "./store";
 
 /** 로컬 개발에서만 통하는 잠금 해제 코드. 몇 번이든 쓸 수 있다. */
 const DEV_CODE = "TEST";
@@ -15,6 +22,8 @@ type Data = {
   usedCodes: Record<string, string>;
   /** "{villageId}:v{version}" → 리포트 */
   reports: Record<string, Report>;
+  orders: Record<string, Order>;
+  paymentEvents: Record<string, PaymentEventRecord & { payload: unknown }>;
 };
 
 const reportKey = (villageId: string, version: number) =>
@@ -30,6 +39,8 @@ function load(): Data {
     privates: {},
     usedCodes: {},
     reports: {},
+    orders: {},
+    paymentEvents: {},
   };
   try {
     return { ...empty, ...JSON.parse(fs.readFileSync(FILE, "utf8")) };
@@ -109,6 +120,52 @@ export function createFileStore(): Store {
       data.reports[key] = report;
       save(data);
       return report;
+    },
+    async createOrder(order) {
+      const data = load();
+      data.orders[order.id] = order;
+      save(data);
+    },
+    async processPaymentEvent(event, payload) {
+      const data = load();
+      const seen = data.paymentEvents[event.key];
+      if (seen) return { ...seen, result: "duplicate", note: null };
+
+      const lookup = orderLookup(event);
+      const order = !lookup
+        ? null
+        : lookup.by === "id"
+          ? (data.orders[lookup.value] ?? null)
+          : (Object.values(data.orders).find((o) => o.merchantUid === lookup.value) ?? null);
+      const otherPaid = order
+        ? Object.values(data.orders).filter(
+            (o) => o.villageId === order.villageId && o.id !== order.id && o.status === "paid",
+          ).length
+        : 0;
+      const now = Date.now();
+      const decision = decidePaymentEvent(event, order, otherPaid, now);
+
+      if (order && decision.order) {
+        data.orders[order.id] = { ...order, ...decision.order };
+      }
+      const village = order ? data.villages[order.villageId] : undefined;
+      if (village && decision.reportVersion === 1) {
+        village.reportVersion = Math.max(village.reportVersion, 1);
+      }
+      if (village && decision.reportVersion === 0) village.reportVersion = 0;
+
+      const record: PaymentEventRecord = {
+        key: event.key,
+        type: event.type,
+        result: decision.result,
+        note: decision.note,
+        orderId: order?.id ?? null,
+        villageId: order?.villageId ?? null,
+        receivedAt: now,
+      };
+      data.paymentEvents[event.key] = { ...record, payload };
+      save(data);
+      return record;
     },
   };
 }
