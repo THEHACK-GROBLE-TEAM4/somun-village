@@ -62,18 +62,28 @@ export function createFileStore(): Store {
   return {
     async createVillage(village, ownerTokenHash, ownerUid) {
       const data = load();
+      if (ownerUid) {
+        const existing = Object.entries(data.ownerUids).find(([, uid]) => uid === ownerUid);
+        if (existing) return { existingVillageId: existing[0] };
+      }
       data.villages[village.id] = village;
       data.ownerTokenHashes[village.id] = ownerTokenHash;
       if (ownerUid) data.ownerUids[village.id] = ownerUid;
       save(data);
+      return null;
     },
     async getOwnerUid(villageId) {
       return load().ownerUids[villageId] ?? null;
     },
     async setOwnerUid(villageId, ownerUid) {
       const data = load();
+      const existing = Object.entries(data.ownerUids).find(
+        ([id, uid]) => uid === ownerUid && id !== villageId,
+      );
+      if (existing) return { existingVillageId: existing[0] };
       data.ownerUids[villageId] = ownerUid;
       save(data);
+      return null;
     },
     async listVillagesByOwner(ownerUid) {
       const data = load();

@@ -16,6 +16,17 @@ import type {
   Village,
 } from "@/lib/types";
 
+/** 서버가 돌려준 오류. data 에 함께 온 값이 있다 (예: 이미 만든 마을의 villageId) */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public data: Record<string, unknown> | null,
+  ) {
+    super(message);
+  }
+}
+
 async function api<T>(path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -32,7 +43,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
     | (T & { error?: string })
     | null;
   if (!response.ok || !data) {
-    throw new Error(data?.error ?? "잠시 후 다시 시도해 주세요.");
+    throw new ApiError(data?.error ?? "잠시 후 다시 시도해 주세요.", response.status, data);
   }
   return data;
 }

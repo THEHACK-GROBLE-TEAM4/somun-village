@@ -16,7 +16,7 @@ import type {
 import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
 import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
-import { uidFromIdToken } from "./firebase-admin";
+import { getAdminApp, uidFromIdToken } from "./firebase-admin";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
 
@@ -25,6 +25,8 @@ export class AppError extends Error {
   constructor(
     message: string,
     public status = 400,
+    /** 응답에 함께 실어 보낼 값 (예: 이미 있는 마을 id) */
+    public extra?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -69,10 +71,19 @@ export async function createVillage(
     createdAt: Date.now(),
   };
   const ownerToken = randomId(24);
-  // 로그인한 상태로 만들면 그 계정에 바로 연결한다 (관리 링크도 그대로 쓸 수 있다)
+  // 마을은 구글 로그인한 주인만 만든다 (계정당 하나). 만든 마을은 그 계정에 바로 연결된다.
+  // 서버에 Firebase 설정이 없는 로컬 개발에서만 로그인 없이 만들 수 있다.
   const ownerUid = await uidFromIdToken(idToken);
+  if (!ownerUid && getAdminApp()) {
+    throw new AppError("구글로 로그인하고 마을을 만들어 주세요.", 401);
+  }
   const store = await getStore();
-  await store.createVillage(village, hashToken(ownerToken), ownerUid);
+  const conflict = await store.createVillage(village, hashToken(ownerToken), ownerUid);
+  if (conflict) {
+    throw new AppError("이미 만든 마을이 있어요. 구글 계정 하나에 마을 하나만 만들 수 있어요.", 409, {
+      villageId: conflict.existingVillageId,
+    });
+  }
   return { village, ownerToken };
 }
 
@@ -237,7 +248,16 @@ export async function linkVillage(villageId: string, cred: OwnerCred): Promise<{
   if (current && current !== uid) {
     throw new AppError("이미 다른 계정에 연결된 마을이에요.", 409);
   }
-  if (!current) await store.setOwnerUid(villageId, uid);
+  if (!current) {
+    const conflict = await store.setOwnerUid(villageId, uid);
+    if (conflict) {
+      throw new AppError(
+        "이 구글 계정에는 이미 다른 마을이 연결돼 있어요. 계정 하나에 마을 하나만 연결할 수 있어요.",
+        409,
+        { villageId: conflict.existingVillageId },
+      );
+    }
+  }
   return { linked: true };
 }
 

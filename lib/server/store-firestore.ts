@@ -1,6 +1,6 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, type Transaction } from "firebase-admin/firestore";
 import type { Report, Resident, Village } from "@/lib/types";
 import { createHash } from "node:crypto";
 import { decidePaymentEvent, type Order } from "@/lib/payment/groble";
@@ -19,6 +19,7 @@ import {
  * - villages/{id}/privates/{rid}       응답 내용 (주인만)
  * - villages/{id}/reports/v{version}   리포트 (주인만)
  * - villageSecrets/{id}                관리용 토큰의 해시, 연결된 구글 계정 uid (ownerUid)
+ * - ownerVillages/{uid}                계정당 마을 하나를 지키는 자리 { villageId }
  * - unlocks/{code}                     1회용 잠금 해제 코드 { product, villageId, usedAt }
  * - orders/{id}                        결제 주문 (pending → paid → refunded)
  * - paymentEvents/{sha256(key)}        받은 그로블 웹훅 기록과 원문
@@ -32,15 +33,41 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
   const db = getFirestore(app);
   const villages = db.collection("villages");
 
+  /**
+   * 이 계정에 이미 있는 마을 (exceptVillageId 는 빼고). 트랜잭션 안에서 읽는다.
+   * ownerVillages 자리와, 이 규칙 전에 연결된 마을(villageSecrets.ownerUid)을 함께 본다.
+   */
+  async function existingVillageOf(
+    tx: Transaction,
+    ownerUid: string,
+    exceptVillageId: string | null,
+  ): Promise<string | null> {
+    const [slot, linked] = await Promise.all([
+      tx.get(db.collection("ownerVillages").doc(ownerUid)),
+      tx.get(db.collection("villageSecrets").where("ownerUid", "==", ownerUid).limit(2)),
+    ]);
+    const ids = [
+      slot.exists ? (slot.data()?.villageId as string | undefined) : undefined,
+      ...linked.docs.map((d) => d.id),
+    ].filter((id): id is string => Boolean(id) && id !== exceptVillageId);
+    return ids[0] ?? null;
+  }
+
   return {
     async createVillage(village, ownerTokenHash, ownerUid) {
-      const batch = db.batch();
-      batch.create(villages.doc(village.id), village);
-      batch.create(db.collection("villageSecrets").doc(village.id), {
-        ownerTokenHash,
-        ownerUid,
+      return db.runTransaction(async (tx) => {
+        if (ownerUid) {
+          const existing = await existingVillageOf(tx, ownerUid, null);
+          if (existing) return { existingVillageId: existing };
+          tx.create(db.collection("ownerVillages").doc(ownerUid), { villageId: village.id });
+        }
+        tx.create(villages.doc(village.id), village);
+        tx.create(db.collection("villageSecrets").doc(village.id), {
+          ownerTokenHash,
+          ownerUid,
+        });
+        return null;
       });
-      await batch.commit();
     },
 
     async getOwnerUid(villageId) {
@@ -49,7 +76,13 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
     },
 
     async setOwnerUid(villageId, ownerUid) {
-      await db.collection("villageSecrets").doc(villageId).update({ ownerUid });
+      return db.runTransaction(async (tx) => {
+        const existing = await existingVillageOf(tx, ownerUid, villageId);
+        if (existing) return { existingVillageId: existing };
+        tx.set(db.collection("ownerVillages").doc(ownerUid), { villageId });
+        tx.update(db.collection("villageSecrets").doc(villageId), { ownerUid });
+        return null;
+      });
     },
 
     async listVillagesByOwner(ownerUid) {
