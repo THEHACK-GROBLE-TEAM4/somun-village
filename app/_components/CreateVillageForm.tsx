@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createVillage } from "@/lib/data";
+import { ApiError, createVillage } from "@/lib/data";
 import { ownerPath, saveOwnerToken } from "@/lib/owner";
 import { Button } from "./ui";
 
@@ -11,6 +12,8 @@ export function CreateVillageForm() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 계정당 마을 하나: 이미 만든 마을이 있으면 그리로 가는 링크 */
+  const [existingId, setExistingId] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -23,6 +26,8 @@ export function CreateVillageForm() {
       router.push(ownerPath(village.id, ownerToken));
     } catch (e) {
       setError((e as Error).message);
+      const existing = e instanceof ApiError ? e.data?.villageId : null;
+      setExistingId(typeof existing === "string" ? existing : null);
       setBusy(false);
     }
   }
@@ -49,6 +54,14 @@ export function CreateVillageForm() {
       {error && (
         <p role="alert" className="text-left text-sm text-red-600">
           {error}
+          {existingId && (
+            <>
+              {" "}
+              <Link href={`/v/${existingId}/owner`} className="font-semibold underline">
+                내 마을로 가기
+              </Link>
+            </>
+          )}
         </p>
       )}
       <Button type="submit" disabled={busy || !name.trim()}>

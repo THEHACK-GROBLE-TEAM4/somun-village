@@ -7,7 +7,7 @@ export async function respond(run: () => Promise<unknown>): Promise<Response> {
     return Response.json(await run());
   } catch (error) {
     if (error instanceof AppError) {
-      return Response.json({ error: error.message }, { status: error.status });
+      return Response.json({ error: error.message, ...error.extra }, { status: error.status });
     }
     console.error(error);
     return Response.json(
