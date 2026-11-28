@@ -2,7 +2,7 @@
 /**
  * 9:16 스토리 이미지 저장 (담당: B).
  * 캐릭터와 마을이 모두 SVG라서, 스토리용 SVG를 그려 → 캔버스에 옮겨 → PNG로 만든다. 추가 라이브러리 없음.
- * 휴대폰에서 파일 공유가 되면 공유 창(Web Share API)을 띄우고, 안 되면 이미지 파일로 내려받는다.
+ * 만든 이미지는 전체 화면 미리보기로 띄운다 (길게 눌러 저장, 공유하기 또는 파일로 받기). StoryButtons.tsx 참고
  */
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -86,22 +86,35 @@ export async function renderSvgToPng(element: React.ReactElement): Promise<Blob>
   }
 }
 
-/** 공유 창을 띄우거나, 지원하지 않으면 파일로 저장. 결과를 돌려준다. */
-export async function shareOrDownload(
-  blob: Blob,
-  filename: string,
-  text: string,
-): Promise<"shared" | "downloaded" | "cancelled"> {
-  const file = new File([blob], filename, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], text });
-      return "shared";
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return "cancelled";
-      // 공유 실패 → 저장으로
-    }
+/** PNG를 화면에 띄울 data URL로. 길게 눌러 저장하기가 blob 주소보다 여러 브라우저에서 잘 된다 */
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** 이 브라우저가 이미지 파일 공유(Web Share API)를 할 수 있는지 */
+export function canShareImage(blob: Blob, filename: string): boolean {
+  if (typeof navigator === "undefined" || !navigator.canShare) return false;
+  return navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] });
+}
+
+/** 공유 창 (인스타 스토리 등). 사용자가 닫으면 false */
+export async function shareImage(blob: Blob, filename: string): Promise<boolean> {
+  try {
+    // 이미지만 넘긴다 (문구를 같이 넘기면 일부 앱에서 문구가 따로 붙는다)
+    await navigator.share({ files: [new File([blob], filename, { type: "image/png" })] });
+    return true;
+  } catch {
+    return false;
   }
+}
+
+/** 이미지 파일로 내려받기 */
+export function downloadImage(blob: Blob, filename: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -109,5 +122,4 @@ export async function shareOrDownload(
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  return "downloaded";
 }
