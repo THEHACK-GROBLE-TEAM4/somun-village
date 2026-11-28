@@ -1,13 +1,15 @@
 "use client";
 
 import { CopyField } from "@/app/_components/CopyField";
+import { GoogleLoginButton } from "@/app/_components/GoogleLoginButton";
+import { LinkAccountCard } from "@/app/_components/LinkAccountCard";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
-import { joinPath, ownerPath } from "@/lib/owner";
+import { ACCOUNT_OWNER, joinPath, ownerPath } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
 export function OwnerHome({ villageId }: { villageId: string }) {
-  const { state } = useOwnerVillage(villageId);
+  const { state, reload } = useOwnerVillage(villageId);
 
   if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
@@ -19,22 +21,28 @@ export function OwnerHome({ villageId }: { villageId: string }) {
     );
   }
 
-  const { village, ownerToken } = state;
+  const { village, ownerToken, linked } = state;
   if (!ownerToken) {
     return (
       <CenterMessage
         action={
-          <LinkButton href={`/v/${village.id}`} variant="secondary">
-            마을 구경하기
-          </LinkButton>
+          <div className="flex w-full flex-col gap-2">
+            {linked && <GoogleLoginButton label="구글로 로그인해서 들어가기" onSignedIn={reload} />}
+            <LinkButton href={`/v/${village.id}`} variant="secondary">
+              마을 구경하기
+            </LinkButton>
+          </div>
         }
       >
         마을 주인만 볼 수 있는 화면이에요.
         <br />
-        주인이라면 마을을 만들 때 저장한 관리 링크로 들어와 주세요.
+        {linked
+          ? "마을을 연결한 구글 계정으로 로그인하거나 관리 링크로 들어와 주세요."
+          : "주인이라면 마을을 만들 때 저장한 관리 링크로 들어와 주세요."}
       </CenterMessage>
     );
   }
+  const byAccountOnly = ownerToken === ACCOUNT_OWNER;
 
   const count = village.residentCount;
   const remaining = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
@@ -100,18 +108,22 @@ export function OwnerHome({ villageId }: { villageId: string }) {
         />
       </Card>
 
-      <Card>
-        <h2 className="font-semibold">관리 링크</h2>
-        <p className="mt-1 mb-3 text-sm text-stone-600">
-          로그인이 없어서 이 링크가 마을 열쇠예요. 다른 기기에서 관리하려면 이
-          링크로 들어오면 돼요. 나만 볼 수 있는 곳에 저장하고 남에게 보내지
-          마세요.
-        </p>
-        <CopyField
-          path={ownerPath(village.id, ownerToken)}
-          copyLabel="관리 링크 복사"
-        />
-      </Card>
+      {!linked && !byAccountOnly && (
+        <LinkAccountCard villageId={village.id} ownerToken={ownerToken} onLinked={reload} />
+      )}
+
+      {!byAccountOnly && (
+        <Card>
+          <h2 className="font-semibold">관리 링크</h2>
+          <p className="mt-1 mb-3 text-sm text-stone-600 break-keep">
+            {linked
+              ? "구글 계정에 연결돼 있어서 첫 화면에서 로그인하면 들어올 수 있어요. 이 링크는 로그인 없이 들어오는 예비 열쇠예요."
+              : "이 링크가 마을 열쇠예요. 다른 기기에서 관리하려면 이 링크로 들어오면 돼요."}{" "}
+            나만 볼 수 있는 곳에 저장하고 남에게 보내지 마세요.
+          </p>
+          <CopyField path={ownerPath(village.id, ownerToken)} copyLabel="관리 링크 복사" />
+        </Card>
+      )}
     </main>
   );
 }
