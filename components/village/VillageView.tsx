@@ -139,6 +139,13 @@ export function VillageView({ villageId }: { villageId: string }) {
           </div>
         </Abs>
 
+        {/* 이장님 (특별 캐릭터): 결제해서 리포트가 만들어지면 집 앞에 선다 */}
+        {mayor === "done" && village.specialParts && (
+          <Abs x={MAYOR_SPOT.x + 13} y={MAYOR_SPOT.y + 4} z={Math.round(MAYOR_SPOT.y) + 2}>
+            <Character parts={village.specialParts} size={46} crown title={`${village.ownerName} 이장님`} />
+          </Abs>
+        )}
+
         {count === 0 && (
           <Abs x={50} y={70} z={60}>
             <RecruitSign />

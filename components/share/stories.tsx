@@ -6,7 +6,7 @@ import { Character, CHARACTER_VIEWBOX } from "@/components/character/Character";
 import { choiceLabel, specialTitle } from "@/components/character/SpecialCard";
 import { MAYOR_SPOT, placeResidents, SCENE } from "@/components/village/layout";
 import { House, MayorHouse, SceneBackground } from "@/components/village/scene";
-import type { MayorHouseState, Rarity, Resident, SpecialCharacter } from "@/lib/types";
+import type { MayorHouseState, Resident, SpecialCharacter } from "@/lib/types";
 import { STORY, STORY_FONT } from "./exportStory";
 
 const INK = "#5A3E2B";
@@ -138,12 +138,8 @@ export function VillageStory({
   );
 }
 
-const RARITY_BG: Record<Rarity, [string, string, string]> = {
-  common: ["#F3EFE8", "#E3DCD0", "일반"],
-  rare: ["#E6F4FD", "#C4E3F8", "희귀"],
-  epic: ["#F3E8FD", "#E2C7F5", "영웅"],
-  legendary: ["#FFF3DC", "#FFD9A8", "전설"],
-};
+/** 특별 카드 스토리 배경 (등급 없이 한 가지) */
+const SPECIAL_BG: [string, string] = ["#FFF3DC", "#FFD9A8"];
 
 /** 특별 캐릭터 카드: 하단에 "친구 N명이 만든 나" */
 export function SpecialStory({
@@ -160,7 +156,7 @@ export function SpecialStory({
   /** 리포트 분석 본문의 칭호. 없으면 q13+q16 조합 */
   title?: string | null;
 }) {
-  const [top, bottom, rarityLabel] = RARITY_BG[special.rarity];
+  const [top, bottom] = SPECIAL_BG;
   const heading = title || specialTitle(special) || "우리 마을 이장님";
   const charW = 560;
   const rows: [string, string][] = [
@@ -185,7 +181,7 @@ export function SpecialStory({
         </text>
         <rect x={380} y={250} width={320} height={70} rx={35} fill={INK} />
         <text x={540} y={298} fontSize={36} fontWeight={800} fill="#fff">
-          {rarityLabel} · 일치도 {Math.round(special.overallMatch * 100)}%
+          일치도 {Math.round(special.overallMatch * 100)}%
         </text>
       </g>
 

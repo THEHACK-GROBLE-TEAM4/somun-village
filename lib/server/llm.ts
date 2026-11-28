@@ -22,16 +22,33 @@ const TIMEOUT_FAST_MS = 8_000;
 /** 분석은 서버 함수 제한(60초) 안에 저장까지 끝나야 해서 50초 */
 const TIMEOUT_ANALYSIS_MS = 50_000;
 
+/** Anthropic API 주소. 환경 변수로 바뀌지 않게 고정한다 */
+const ANTHROPIC_API_URL = "https://api.anthropic.com";
+
 let client: Anthropic | null | undefined;
 
 function getClient(): Anthropic | null {
   if (client !== undefined) return client;
   const apiKey = process.env.LLM_API_KEY?.trim();
   // 재시도로 시간을 끌기보다 실패하면 바로 기본 문구로 간다
-  client = apiKey ? new Anthropic({ apiKey, maxRetries: 0 }) : null;
+  // 주소를 고정한다. SDK는 ANTHROPIC_BASE_URL 이 있으면 그쪽으로 보내는데,
+  // 배포 환경(Netlify)이 이 변수를 자기 게이트웨이 주소로 넣어서 우리 키가 401로 거절됐다.
+  client = apiKey
+    ? new Anthropic({ apiKey, baseURL: ANTHROPIC_API_URL, maxRetries: 0 })
+    : null;
   // 배포에서 키가 함수까지 오지 않았는지 로그로 바로 알 수 있게 (키 값은 남기지 않는다)
   if (!client) console.warn("[llm] LLM_API_KEY 가 없어요. LLM 없이 기본 문구·금칙어 필터로 동작합니다.");
-  else console.log(`[llm] LLM 사용 (키 길이 ${apiKey!.length})`);
+  else console.log(`[llm] LLM 사용 (키 길이 ${apiKey!.length}, ${ANTHROPIC_API_URL})`);
+  const envBaseUrl = process.env.ANTHROPIC_BASE_URL;
+  if (envBaseUrl) {
+    let host = "알 수 없음";
+    try {
+      host = new URL(envBaseUrl).host;
+    } catch {
+      // 주소 모양이 아니면 호스트를 못 읽는다
+    }
+    console.log(`[llm] 환경에 ANTHROPIC_BASE_URL 있음 (호스트 ${host}) — 무시하고 ${ANTHROPIC_API_URL} 로 보냄`);
+  }
   return client;
 }
 
