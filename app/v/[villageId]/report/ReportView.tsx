@@ -118,11 +118,13 @@ export function ReportView({
         ownerName={ownerName}
         residentCount={report.residentCount}
         version={report.version}
+        title={analysis?.title}
       />
       <SaveSpecialStoryButton
         special={sc}
         ownerName={ownerName}
         residentCount={report.residentCount}
+        title={analysis?.title}
         className="flex h-12 w-full items-center justify-center rounded-2xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 disabled:opacity-40"
       />
 

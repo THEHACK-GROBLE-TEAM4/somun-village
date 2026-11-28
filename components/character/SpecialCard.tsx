@@ -26,11 +26,16 @@ export function choiceLabel(q: QuestionId, id: ChoiceId) {
   return id ? optionLabel(q, id) : "—";
 }
 
-/** 칭호: q13 올해 키워드 + q16 상 (예: "갓생 성실상") */
+/**
+ * 칭호: q13 올해 키워드 + q16 상 (예: "갓생 성실상").
+ * "생존" + "생존상"처럼 키워드가 상 이름에 이미 들어 있으면 상만 쓴다.
+ * 리포트 분석 본문이 있으면 그 칭호(title prop)를 대신 쓴다.
+ */
 export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
-  return [sc.keyword && optionLabel("q13", sc.keyword), sc.award && optionLabel("q16", sc.award)]
-    .filter(Boolean)
-    .join(" ");
+  const keyword = sc.keyword ? optionLabel("q13", sc.keyword) : "";
+  const award = sc.award ? optionLabel("q16", sc.award) : "";
+  if (keyword && award && award.includes(keyword)) return award;
+  return [keyword, award].filter(Boolean).join(" ");
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -41,12 +46,15 @@ export function SpecialCard({
   residentCount,
   version = 1,
   locked = false,
+  title,
 }: {
   special?: SpecialCharacter | null;
   ownerName: string;
   residentCount: number;
   version?: number;
   locked?: boolean;
+  /** 리포트 분석 본문의 칭호. 없으면 q13+q16 조합 */
+  title?: string | null;
 }) {
   const showLocked = locked || !special;
   const rarity = special ? RARITY_INFO[special.rarity] : RARITY_INFO.common;
@@ -89,7 +97,7 @@ export function SpecialCard({
           <>
             <div className="flex flex-col items-center gap-0.5 text-center">
               <p className="text-xs font-semibold opacity-60">친구들이 보는 진짜 {ownerName}</p>
-              <h3 className="text-2xl font-black">{specialTitle(special) || "우리 마을 이장님"}</h3>
+              <h3 className="text-2xl font-black break-keep">{title || specialTitle(special) || "우리 마을 이장님"}</h3>
             </div>
 
             <dl className="grid w-full grid-cols-3 gap-2 text-center">

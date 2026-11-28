@@ -151,13 +151,17 @@ export function SpecialStory({
   ownerName,
   residentCount,
   site,
+  title,
 }: {
   special: SpecialCharacter;
   ownerName: string;
   residentCount: number;
   site: string;
+  /** 리포트 분석 본문의 칭호. 없으면 q13+q16 조합 */
+  title?: string | null;
 }) {
   const [top, bottom, rarityLabel] = RARITY_BG[special.rarity];
+  const heading = title || specialTitle(special) || "우리 마을 이장님";
   const charW = 560;
   const rows: [string, string][] = [
     ["올해의 장르", choiceLabel("q14", special.genre)],
@@ -189,8 +193,15 @@ export function SpecialStory({
         <Character parts={special.parts} size={charW} crown />
       </g>
 
-      <text x={540} y={1230} textAnchor="middle" fontSize={96} fontWeight={900} fill={INK}>
-        {specialTitle(special) || "우리 마을 이장님"}
+      <text
+        x={540}
+        y={1230}
+        textAnchor="middle"
+        fontSize={heading.length > 9 ? 72 : 96}
+        fontWeight={900}
+        fill={INK}
+      >
+        {heading}
       </text>
 
       {rows.map(([k, v], i) => {
