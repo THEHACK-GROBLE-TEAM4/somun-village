@@ -1,5 +1,6 @@
 import { readJson, respond } from "@/lib/server/http";
 import {
+  analyzeReport,
   AppError,
   getReport,
   isOwner,
@@ -22,6 +23,8 @@ export async function POST(
         return { village: await redeemCode(villageId, ownerToken, code) };
       case "report":
         return { report: await getReport(villageId, ownerToken) };
+      case "analyze":
+        return { report: await analyzeReport(villageId, ownerToken) };
       case "checkout":
         return startCheckout(villageId, ownerToken);
       default:

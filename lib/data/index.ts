@@ -141,6 +141,21 @@ export async function getReport(
   return report;
 }
 
+/**
+ * 리포트 분석 본문을 쓴다 (수십 초 걸린다). 이미 있거나 다른 요청이 쓰는 중이면 바로 지금 리포트를 돌려준다.
+ * 돌려받은 리포트의 analysisStatus: ready(완성) / failed(실패, 다시 부를 수 있음) / pending(다른 요청이 쓰는 중)
+ */
+export async function analyzeReport(
+  villageId: string,
+  ownerToken: string,
+): Promise<Report | null> {
+  const { report } = await api<{ report: Report | null }>(
+    `${villagePath(villageId)}/owner`,
+    { action: "analyze", ownerToken },
+  );
+  return report;
+}
+
 /** 결제 시작: 이 마을의 주문을 만들고 그로블 결제창 주소를 받는다 (주인만) */
 export async function startCheckout(
   villageId: string,

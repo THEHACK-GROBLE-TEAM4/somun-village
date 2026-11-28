@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
-import { getReport } from "@/lib/data";
+import { SpecialCard } from "@/components/character/SpecialCard";
+import { analyzeReport, getReport } from "@/lib/data";
 import type { Report } from "@/lib/types";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 import { ReportView } from "./ReportView";
@@ -12,6 +13,10 @@ type ReportState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; report: Report | null };
+
+/** 다른 요청이 분석을 쓰는 중일 때 다시 확인하는 간격과 최대 시간 */
+const POLL_MS = 4000;
+const POLL_LIMIT_MS = 120_000;
 
 function UnlockedReport({
   villageId,
@@ -23,18 +28,50 @@ function UnlockedReport({
   ownerToken: string;
 }) {
   const [state, setState] = useState<ReportState>({ status: "loading" });
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    getReport(villageId, ownerToken).then(
-      (report) => !cancelled && setState({ status: "ready", report }),
-      (error: Error) =>
-        !cancelled && setState({ status: "error", message: error.message }),
-    );
+    const started = Date.now();
+    const show = (report: Report | null) => {
+      if (!cancelled) setState({ status: "ready", report });
+    };
+
+    async function run() {
+      try {
+        let report = await getReport(villageId, ownerToken);
+        show(report);
+        // 분석 본문이 아직 없으면 쓰기를 요청한다 (수십 초). 다른 요청이 쓰는 중이면 끝날 때까지 기다린다
+        while (!cancelled && report?.analysisStatus === "pending") {
+          report = await analyzeReport(villageId, ownerToken);
+          show(report);
+          if (report?.analysisStatus !== "pending") break;
+          if (Date.now() - started > POLL_LIMIT_MS) break;
+          await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+          report = await getReport(villageId, ownerToken);
+          show(report);
+        }
+      } catch (error) {
+        if (!cancelled) setState({ status: "error", message: (error as Error).message });
+      }
+    }
+    void run();
     return () => {
       cancelled = true;
     };
   }, [villageId, ownerToken]);
+
+  async function retry() {
+    setRetrying(true);
+    try {
+      const report = await analyzeReport(villageId, ownerToken);
+      setState({ status: "ready", report });
+    } catch (error) {
+      setState({ status: "error", message: (error as Error).message });
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   if (state.status === "loading") {
     return <CenterMessage>친구들의 답을 모으는 중…</CenterMessage>;
@@ -48,8 +85,37 @@ function UnlockedReport({
       </CenterMessage>
     );
   }
+  if (state.report.analysisStatus === "pending") {
+    return <WritingReport ownerName={ownerName} report={state.report} />;
+  }
   return (
-    <ReportView report={state.report} ownerName={ownerName} villageId={villageId} />
+    <ReportView
+      report={state.report}
+      ownerName={ownerName}
+      villageId={villageId}
+      onRetry={retry}
+      retrying={retrying}
+    />
+  );
+}
+
+/** 분석 글을 쓰는 동안 보여 주는 화면 */
+function WritingReport({ ownerName, report }: { ownerName: string; report: Report }) {
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
+      <SpecialCard
+        special={report.specialCharacter}
+        ownerName={ownerName}
+        residentCount={report.residentCount}
+        version={report.version}
+      />
+      <div role="status" className="flex flex-col gap-1 break-keep">
+        <p className="font-semibold">
+          친구 {report.residentCount}명의 답으로 {ownerName}님 리포트를 쓰고 있어요
+        </p>
+        <p className="text-sm text-stone-600">1분 정도 걸려요. 이 화면을 열어 두면 다 쓰는 대로 보여 드려요.</p>
+      </div>
+    </main>
   );
 }
 
@@ -103,36 +169,24 @@ export function ReportGate({ villageId }: { villageId: string }) {
         <h1 className="text-2xl font-bold">친구들이 본 진짜 나</h1>
       </header>
 
-      <Card>
-        <div className="flex flex-col items-center gap-3 py-4">
-          {/* 특별 캐릭터 실루엣. B의 캐릭터 컴포넌트가 생기면 실루엣 상태로 바꾼다. */}
-          <div
-            aria-hidden
-            className="flex h-40 w-32 items-center justify-center rounded-[40%] bg-stone-800 text-6xl font-bold text-stone-600"
-          >
-            ?
-          </div>
-          <p className="text-center font-semibold">
-            친구 {Math.max(count, MIN_RESIDENTS_FOR_REPORT)}명이 완성한 당신의
-            캐릭터
-          </p>
-          <p className="text-center text-sm text-stone-600">
-            {remaining > 0
-              ? `주민이 ${remaining}명 더 입주하면 열 수 있어요. (지금 ${count}명)`
-              : "리포트를 열면 이장님이 마을 한가운데로 이사 와요."}
-          </p>
-        </div>
-      </Card>
+      <SpecialCard
+        locked
+        ownerName={village.ownerName}
+        residentCount={Math.max(count, MIN_RESIDENTS_FOR_REPORT)}
+      />
+      <p className="text-center text-sm text-stone-600">
+        {remaining > 0
+          ? `주민이 ${remaining}명 더 입주하면 열 수 있어요. (지금 ${count}명)`
+          : "리포트를 열면 이장님이 마을 한가운데로 이사 와요."}
+      </p>
 
       <Card>
         <h2 className="font-semibold">리포트에 들어 있는 것</h2>
         <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-stone-700">
           <li>친구들의 답을 모아 만든 특별 캐릭터 카드</li>
-          <li>첫인상에서 지금까지, 달라진 내 이미지</li>
-          <li>문항별로 친구들이 고른 답의 분포</li>
-          <li>친구들 의견이 갈린 문항 TOP 3</li>
-          <li>2027년의 나에게 주는 조언</li>
-          <li>친구들의 응원 한마디 전체</li>
+          <li>친구들 눈에 비친 나를 분석한 리포트: 첫인상과 지금, 일하는 방식, 감정과 관계, 친구마다 다르게 보이는 얼굴, 2026년</li>
+          <li>강점과 성장 포인트, 2027년을 위한 제언</li>
+          <li>친구들의 응원 한마디 전체와 문항별 통계</li>
         </ul>
       </Card>
 

@@ -74,11 +74,14 @@ export function SaveSpecialStoryButton({
   ownerName,
   residentCount,
   className = "btn-primary",
+  title,
 }: {
   special: SpecialCharacter;
   ownerName: string;
   residentCount: number;
   className?: string;
+  /** 리포트 분석 본문의 칭호 */
+  title?: string | null;
 }) {
   const { state, run } = useSaver();
   return (
@@ -87,7 +90,7 @@ export function SaveSpecialStoryButton({
       disabled={state === "busy"}
       onClick={() =>
         run(
-          () => <SpecialStory special={special} ownerName={ownerName} residentCount={residentCount} site={siteHost()} />,
+          () => <SpecialStory special={special} ownerName={ownerName} residentCount={residentCount} site={siteHost()} title={title} />,
           `${ownerName}-특별캐릭터.png`,
           `친구 ${residentCount}명이 만든 ${ownerName}`,
         )

@@ -133,6 +133,35 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
       });
     },
 
+    async claimAnalysis(villageId, version, now, staleMs) {
+      const ref = villages.doc(villageId).collection("reports").doc(`v${version}`);
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) return false;
+        const report = snap.data() as Report;
+        if (report.analysisStatus === "ready") return false;
+        if (report.analysisStartedAt && now - report.analysisStartedAt < staleMs) return false;
+        tx.update(ref, { analysisStartedAt: now, analysisStatus: "pending" });
+        return true;
+      });
+    },
+
+    async saveAnalysis(villageId, version, analysis) {
+      await villages
+        .doc(villageId)
+        .collection("reports")
+        .doc(`v${version}`)
+        .update({
+          analysis,
+          analysisStatus: analysis ? "ready" : "failed",
+          analysisStartedAt: null,
+        });
+    },
+
+    async setSpecialParts(villageId, parts) {
+      await villages.doc(villageId).update({ specialParts: parts });
+    },
+
     async createOrder(order) {
       await db.collection("orders").doc(order.id).create(order);
     },
@@ -182,7 +211,7 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
             tx.update(villageRef, { reportVersion: 1 });
           }
           if (decision.reportVersion === 0 && village.reportVersion !== 0) {
-            tx.update(villageRef, { reportVersion: 0 });
+            tx.update(villageRef, { reportVersion: 0, specialParts: null });
           }
         }
 
