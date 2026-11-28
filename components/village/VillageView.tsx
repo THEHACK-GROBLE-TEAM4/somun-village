@@ -9,7 +9,7 @@ import { Character } from "@/components/character/Character";
 import { SaveVillageStoryButton } from "@/components/share/StoryButtons";
 import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
-import { getVillage, listResidents, mayorHouseState } from "@/lib/data";
+import { getVillage, listResidents, mayorHouseState, newResidentsSinceReport } from "@/lib/data";
 import { josa } from "@/lib/survey/josa";
 import { optionLabel } from "@/lib/survey/questions";
 import type { QuestionId, Resident, Village } from "@/lib/types";
@@ -255,9 +255,16 @@ export function VillageView({ villageId }: { villageId: string }) {
         {mayor === "done" && (
           <>
             <p className="text-sm font-bold">이장님이 입주했어요 👑</p>
-            <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
-              마을 주인이라면 리포트 보기 →
-            </Link>
+            {newResidentsSinceReport(village) > 0 ? (
+              <Link href={`/v/${villageId}/unlock`} className="text-sm font-bold text-amber-700">
+                지난 리포트 이후 새 주민 {newResidentsSinceReport(village)}명 · 마을 주인이라면 리포트
+                다시 받기 →
+              </Link>
+            ) : (
+              <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
+                마을 주인이라면 리포트 보기 →
+              </Link>
+            )}
           </>
         )}
       </section>

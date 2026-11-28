@@ -1,17 +1,36 @@
 import "server-only";
-import { type App, cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import type { App } from "firebase-admin/app";
 
-let app: App | null | undefined;
+/**
+ * Firebase Admin (로그인 ID 토큰 확인용).
+ *
+ * firebase-admin 은 파일 맨 위에서 불러오지 않고 쓸 때 불러온다.
+ * 배포(Netlify)에서 맨 위에서 불러오자 이 파일을 쓰는 서버 API 전체가 불러오기 단계에서 500으로 죽었다.
+ * 쓸 때 불러오면 실패해도 로그인 확인만 안 되고 나머지 API는 동작한다.
+ */
 
-/** Firebase Admin 앱. FIREBASE_SERVICE_ACCOUNT_JSON 이 없으면 null (로컬 파일 저장소로 개발할 때) */
-export function getAdminApp(): App | null {
-  if (app !== undefined) return app;
-  const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  app = json
-    ? (getApps()[0] ?? initializeApp({ credential: cert(JSON.parse(json)) }))
-    : null;
-  return app;
+/** 서버에 Firebase 서비스 계정 설정이 있는지 (없으면 로컬 개발: 로그인 없이 동작) */
+export function adminConfigured(): boolean {
+  return Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+}
+
+let appPromise: Promise<App | null> | undefined;
+
+/** Firebase Admin 앱. 설정이 없거나 불러오지 못하면 null */
+export function getAdminApp(): Promise<App | null> {
+  appPromise ??= (async () => {
+    const json = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    if (!json) return null;
+    try {
+      const { cert, getApps, initializeApp } = await import("firebase-admin/app");
+      return getApps()[0] ?? initializeApp({ credential: cert(JSON.parse(json)) });
+    } catch (error) {
+      console.error("[auth] firebase-admin/app 불러오기 실패", error);
+      appPromise = undefined; // 다음 요청에서 다시 시도
+      return null;
+    }
+  })();
+  return appPromise;
 }
 
 /**
@@ -20,8 +39,15 @@ export function getAdminApp(): App | null {
  */
 export async function uidFromIdToken(idToken: unknown): Promise<string | null> {
   if (typeof idToken !== "string" || !idToken || idToken.length > 5000) return null;
-  const admin = getAdminApp();
+  const admin = await getAdminApp();
   if (!admin) return null;
+  let getAuth: typeof import("firebase-admin/auth").getAuth;
+  try {
+    ({ getAuth } = await import("firebase-admin/auth"));
+  } catch (error) {
+    console.error("[auth] firebase-admin/auth 불러오기 실패", error);
+    return null;
+  }
   try {
     const decoded = await getAuth(admin).verifyIdToken(idToken);
     return decoded.uid;

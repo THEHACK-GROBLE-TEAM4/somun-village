@@ -83,8 +83,14 @@ export interface Store {
     analysis: ReportAnalysis | null,
     durationMs: number | null,
   ): Promise<void>;
-  /** 이장님 생김새를 마을 공개 정보에 둔다 (방문자도 마을에서 본다). null 이면 지운다 */
-  setSpecialParts(villageId: string, parts: Parts | null): Promise<void>;
+  /**
+   * 최신 리포트의 이장님 생김새와 그때 주민 수를 마을 공개 정보에 둔다 (방문자도 마을에서 본다).
+   * null 이면 지운다
+   */
+  setLatestReport(
+    villageId: string,
+    latest: { parts: Parts; residentCount: number } | null,
+  ): Promise<void>;
   /** 결제 대기 주문을 만든다 */
   createOrder(order: Order): Promise<void>;
   /**

@@ -94,55 +94,110 @@ test("웹훅 본문 읽기", () => {
   assert.equal(parsePaymentEvent("nope", "k"), null);
 });
 
-test("결제 완료 → 주문 paid, 마을 열기", () => {
-  const d = decidePaymentEvent(event(), order(), 0, 99);
+const locked = { villageReportVersion: 0, otherPaidSameVersion: 0 };
+
+test("결제 완료 → 주문 paid, 목표 버전으로 열기 (예전 주문은 v1)", () => {
+  const d = decidePaymentEvent(event(), order(), locked, 99);
   assert.equal(d.result, "applied");
   assert.deepEqual(d.order, { status: "paid", merchantUid: "m_1", paidAt: 99 });
   assert.equal(d.reportVersion, 1);
 });
 
+test("재분석 결제 → 다음 버전으로 열기", () => {
+  const d = decidePaymentEvent(
+    event(),
+    order({ targetVersion: 2 }),
+    { villageReportVersion: 1, otherPaidSameVersion: 0 },
+    5,
+  );
+  assert.equal(d.result, "applied");
+  assert.equal(d.reportVersion, 2);
+});
+
+test("같은 버전 결제가 또 들어오면 올리지 않고 확인 필요 (주문은 paid로 남겨 환불 가능)", () => {
+  const d = decidePaymentEvent(
+    event(),
+    order({ targetVersion: 2 }),
+    { villageReportVersion: 2, otherPaidSameVersion: 1 },
+    5,
+  );
+  assert.equal(d.result, "needs_review");
+  assert.equal(d.reportVersion, undefined);
+  assert.equal(d.order?.status, "paid");
+});
+
 test("결제 완료인데 반영하면 안 되는 경우", () => {
-  assert.equal(decidePaymentEvent(event({ ref: null }), null, 0, 0).result, "needs_review");
-  assert.equal(decidePaymentEvent(event({ ref: "sample-ref" }), null, 0, 0).result, "needs_review");
-  assert.equal(decidePaymentEvent(event(), null, 0, 0).result, "needs_review");
-  assert.equal(decidePaymentEvent(event({ amount: 100 }), order(), 0, 0).result, "needs_review");
-  assert.equal(decidePaymentEvent(event({ merchantUid: null }), order(), 0, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event({ ref: null }), null, locked, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event({ ref: "sample-ref" }), null, locked, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event(), null, locked, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event({ amount: 100 }), order(), locked, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event({ merchantUid: null }), order(), locked, 0).result, "needs_review");
   // 다른 결제번호로 이미 결제된 주문
   const paid = order({ status: "paid", merchantUid: "m_other" });
-  assert.equal(decidePaymentEvent(event(), paid, 0, 0).result, "needs_review");
+  assert.equal(decidePaymentEvent(event(), paid, locked, 0).result, "needs_review");
   // 같은 결제가 또 온 경우
   const same = order({ status: "paid", merchantUid: "m_1" });
-  const dup = decidePaymentEvent(event(), same, 0, 0);
+  const dup = decidePaymentEvent(event(), same, { villageReportVersion: 1, otherPaidSameVersion: 0 }, 0);
   assert.equal(dup.result, "duplicate");
   assert.equal(dup.reportVersion, undefined);
 });
 
-test("전체 환불 → 주문 refunded, 다른 결제가 없으면 다시 잠금", () => {
-  const paid = order({ status: "paid", merchantUid: "m_1", paidAt: 5 });
+test("전체 환불 → 그 버전만 다시 잠금 (이전 버전은 유지)", () => {
   const refund = event({ type: "payment.refunded", ref: null });
 
-  const d = decidePaymentEvent(refund, paid, 0, 0);
-  assert.equal(d.result, "applied");
-  assert.equal(d.order?.status, "refunded");
-  assert.equal(d.reportVersion, 0);
+  const first = decidePaymentEvent(
+    refund,
+    order({ status: "paid", merchantUid: "m_1", paidAt: 5 }),
+    { villageReportVersion: 1, otherPaidSameVersion: 0 },
+    0,
+  );
+  assert.equal(first.result, "applied");
+  assert.equal(first.order?.status, "refunded");
+  assert.equal(first.reportVersion, 0);
 
-  const keep = decidePaymentEvent(refund, paid, 1, 0);
+  const second = decidePaymentEvent(
+    refund,
+    order({ status: "paid", merchantUid: "m_1", targetVersion: 2 }),
+    { villageReportVersion: 2, otherPaidSameVersion: 0 },
+    0,
+  );
+  assert.equal(second.reportVersion, 1);
+
+  // 같은 버전을 연 다른 결제가 남아 있으면 잠그지 않는다
+  const keep = decidePaymentEvent(
+    refund,
+    order({ status: "paid", merchantUid: "m_1", targetVersion: 2 }),
+    { villageReportVersion: 2, otherPaidSameVersion: 1 },
+    0,
+  );
   assert.equal(keep.result, "applied");
   assert.equal(keep.reportVersion, undefined);
+
+  // 그 뒤 버전이 이미 열려 있으면 되돌리지 않고 확인 필요
+  const later = decidePaymentEvent(
+    refund,
+    order({ status: "paid", merchantUid: "m_1", targetVersion: 1 }),
+    { villageReportVersion: 2, otherPaidSameVersion: 0 },
+    0,
+  );
+  assert.equal(later.result, "needs_review");
+  assert.equal(later.reportVersion, undefined);
+  assert.equal(later.order?.status, "refunded");
 });
 
 test("부분 환불·환불 요청·모르는 이벤트", () => {
   const paid = order({ status: "paid", merchantUid: "m_1" });
+  const open = { villageReportVersion: 1, otherPaidSameVersion: 0 };
   assert.equal(
-    decidePaymentEvent(event({ type: "payment.refunded", partialRefund: true }), paid, 0, 0).result,
+    decidePaymentEvent(event({ type: "payment.refunded", partialRefund: true }), paid, open, 0).result,
     "needs_review",
   );
   assert.equal(
-    decidePaymentEvent(event({ type: "payment.refunded" }), order({ status: "refunded" }), 0, 0).result,
+    decidePaymentEvent(event({ type: "payment.refunded" }), order({ status: "refunded" }), open, 0).result,
     "duplicate",
   );
-  const cancel = decidePaymentEvent(event({ type: "payment.cancel_requested", reason: "단순 변심" }), paid, 0, 0);
+  const cancel = decidePaymentEvent(event({ type: "payment.cancel_requested", reason: "단순 변심" }), paid, open, 0);
   assert.equal(cancel.result, "needs_review");
   assert.match(cancel.note ?? "", /단순 변심/);
-  assert.equal(decidePaymentEvent(event({ type: "something.else" }), null, 0, 0).result, "ignored");
+  assert.equal(decidePaymentEvent(event({ type: "something.else" }), null, open, 0).result, "ignored");
 });

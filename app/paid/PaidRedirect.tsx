@@ -24,13 +24,14 @@ export function PaidRedirect() {
   const [state, setState] = useState<State>({ status: "checking" });
 
   useEffect(() => {
-    const villageId = readLastCheckout();
-    if (!villageId) {
+    const last = readLastCheckout();
+    if (!last) {
       // 렌더가 끝난 뒤 바꿔야 해서 다음 틱으로 미룬다
       const timer = setTimeout(() => setState({ status: "unknown" }), 0);
       return () => clearTimeout(timer);
     }
 
+    const { villageId, fromVersion } = last;
     let stopped = false;
     const started = Date.now();
     const check = async () => {
@@ -38,7 +39,8 @@ export function PaidRedirect() {
       try {
         const village = await refreshVillage(villageId);
         if (stopped) return;
-        if (village && village.reportVersion > 0) {
+        // 결제 전보다 버전이 올라가면 반영된 것 (첫 리포트 0→1, 재분석 1→2 …)
+        if (village && village.reportVersion > fromVersion) {
           stopped = true;
           router.replace(`/v/${villageId}/report`);
           return;

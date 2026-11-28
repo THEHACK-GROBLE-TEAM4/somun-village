@@ -133,6 +133,15 @@ export function generateCharacterText(answers: Answers): Promise<CharacterText> 
   return api("/api/character-text", { answers });
 }
 
+/**
+ * 지난 리포트 이후 새로 입주한 주민 수. 1명 이상이면 리포트를 다시 받을 수 있다 (재분석, 같은 가격).
+ * 리포트가 아직 없거나 만들어지기 전이면 0
+ */
+export function newResidentsSinceReport(village: Village): number {
+  if (village.reportVersion < 1 || village.reportResidentCount == null) return 0;
+  return Math.max(0, village.residentCount - village.reportResidentCount);
+}
+
 /** 이장님 집 상태 */
 export function mayorHouseState(village: Village): MayorHouseState {
   if (village.reportVersion > 0) return "done";
@@ -173,13 +182,37 @@ export async function redeemCode(
   }
 }
 
-/** 최신 리포트. 주인만 볼 수 있다. 잠겨 있으면 null */
+/** 리포트. 주인만 볼 수 있다. version 을 주면 그 지난 버전, 없으면 최신. 잠겨 있으면 null */
 export async function getReport(
   villageId: string,
   ownerToken: string,
+  version?: number,
 ): Promise<Report | null> {
-  const { report } = await ownerApi<{ report: Report | null }>(villageId, "report", ownerToken);
+  const { report } = await ownerApi<{ report: Report | null }>(villageId, "report", ownerToken, {
+    version,
+  });
   return report;
+}
+
+export type ReportVersionInfo = {
+  version: number;
+  residentCount: number;
+  createdAt: number;
+  /** 분석 칭호 (분석이 없으면 null) */
+  title: string | null;
+};
+
+/** 열린 리포트 버전 목록 (최신이 먼저) */
+export async function listReportVersions(
+  villageId: string,
+  ownerToken: string,
+): Promise<ReportVersionInfo[]> {
+  const { versions } = await ownerApi<{ versions: ReportVersionInfo[] }>(
+    villageId,
+    "reports",
+    ownerToken,
+  );
+  return versions;
 }
 
 /**
@@ -194,7 +227,7 @@ export async function analyzeReport(
   return report;
 }
 
-/** 결제 시작: 이 마을의 주문을 만들고 그로블 결제창 주소를 받는다 (주인만) */
+/** 결제 시작: 이 마을의 주문을 만들고 그로블 결제창 주소를 받는다 (주인만). 첫 리포트와 재분석이 같은 결제창 */
 export async function startCheckout(
   villageId: string,
   ownerToken: string,

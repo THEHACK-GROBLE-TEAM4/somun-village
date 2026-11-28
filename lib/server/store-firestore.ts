@@ -3,7 +3,7 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore, type Transaction } from "firebase-admin/firestore";
 import type { Report, Resident, Village } from "@/lib/types";
 import { createHash } from "node:crypto";
-import { decidePaymentEvent, type Order } from "@/lib/payment/groble";
+import { decidePaymentEvent, type Order, targetVersionOf } from "@/lib/payment/groble";
 import {
   orderLookup,
   type PaymentEventRecord,
@@ -217,8 +217,11 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
         });
     },
 
-    async setSpecialParts(villageId, parts) {
-      await villages.doc(villageId).update({ specialParts: parts });
+    async setLatestReport(villageId, latest) {
+      await villages.doc(villageId).update({
+        specialParts: latest?.parts ?? null,
+        reportResidentCount: latest?.residentCount ?? null,
+      });
     },
 
     async createOrder(order) {
@@ -249,7 +252,7 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
           order = snap.empty ? null : (snap.docs[0].data() as Order);
         }
 
-        let otherPaid = 0;
+        let otherPaidSameVersion = 0;
         let village: Village | null = null;
         const villageRef = order ? villages.doc(order.villageId) : null;
         if (order && villageRef) {
@@ -257,21 +260,43 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
             tx.get(orders.where("villageId", "==", order.villageId).where("status", "==", "paid")),
             tx.get(villageRef),
           ]);
-          otherPaid = paid.docs.filter((d) => d.id !== order.id).length;
+          otherPaidSameVersion = paid.docs.filter(
+            (d) => d.id !== order.id && targetVersionOf(d.data() as Order) === targetVersionOf(order),
+          ).length;
           village = villageSnap.exists ? (villageSnap.data() as Village) : null;
         }
 
         const now = Date.now();
-        const decision = decidePaymentEvent(event, order, otherPaid, now);
+        const decision = decidePaymentEvent(
+          event,
+          order,
+          { villageReportVersion: village?.reportVersion ?? 0, otherPaidSameVersion },
+          now,
+        );
+
+        // 환불로 버전이 낮아지면 그 버전 리포트의 이장님으로 되돌린다 (쓰기 전에 읽는다)
+        let previous: Report | null = null;
+        const lowered =
+          village !== null &&
+          decision.reportVersion !== undefined &&
+          decision.reportVersion < village.reportVersion;
+        if (lowered && villageRef && decision.reportVersion! > 0) {
+          const snap = await tx.get(villageRef.collection("reports").doc(`v${decision.reportVersion}`));
+          previous = snap.exists ? (snap.data() as Report) : null;
+        }
 
         if (order && decision.order) tx.update(orders.doc(order.id), decision.order);
-        if (village && villageRef) {
-          if (decision.reportVersion === 1 && village.reportVersion < 1) {
-            tx.update(villageRef, { reportVersion: 1 });
-          }
-          if (decision.reportVersion === 0 && village.reportVersion !== 0) {
-            tx.update(villageRef, { reportVersion: 0, specialParts: null });
-          }
+        if (village && villageRef && decision.reportVersion !== undefined) {
+          tx.update(
+            villageRef,
+            lowered
+              ? {
+                  reportVersion: decision.reportVersion,
+                  specialParts: previous?.specialCharacter.parts ?? null,
+                  reportResidentCount: previous?.residentCount ?? null,
+                }
+              : { reportVersion: decision.reportVersion },
+          );
         }
 
         const record: PaymentEventRecord = {
