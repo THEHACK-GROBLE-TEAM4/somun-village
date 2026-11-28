@@ -1,5 +1,6 @@
 // 마을 화면 (담당: B) — 2D 맵, 주민 산책, 프로필 카드, 공유 버튼
 import { Suspense } from "react";
+import { VillageView } from "@/components/village/VillageView";
 
 type Props = PageProps<"/v/[villageId]">;
 
@@ -14,9 +15,5 @@ export default function VillagePage({ params }: Props) {
 
 async function Village({ params }: Pick<Props, "params">) {
   const { villageId } = await params;
-  return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <p className="text-sm opacity-70">마을 화면 자리 ({villageId})</p>
-    </main>
-  );
+  return <VillageView villageId={villageId} />;
 }

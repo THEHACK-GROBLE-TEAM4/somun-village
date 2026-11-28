@@ -1,0 +1,81 @@
+/* 마을 화면 연출 (담당: B). transform·opacity만 움직여서 저사양 폰에서도 가볍게. */
+.vl-walker {
+  animation: vl-wander var(--dur, 9s) ease-in-out var(--delay, 0s) infinite alternate;
+  will-change: transform;
+}
+@keyframes vl-wander {
+  0% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(var(--x1), var(--y1));
+  }
+  66% {
+    transform: translate(var(--x2), var(--y2));
+  }
+  100% {
+    transform: translate(var(--x3), var(--y3));
+  }
+}
+
+.vl-bob {
+  animation: vl-bob 0.7s ease-in-out infinite;
+}
+@keyframes vl-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.vl-arrive {
+  animation: vl-arrive 900ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes vl-arrive {
+  0% {
+    transform: translateY(-120px) scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.vl-bubble {
+  animation: vl-bubble 3.2s ease-out forwards;
+}
+@keyframes vl-bubble {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.8);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+.vl-sheet {
+  animation: vl-sheet 260ms ease-out;
+}
+@keyframes vl-sheet {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-walker,
+  .vl-bob,
+  .vl-arrive {
+    animation: none;
+  }
+}
