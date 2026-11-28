@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
+import { josa } from "@/lib/survey/josa";
 import { isComplete, QUESTIONS, SECTION_LABELS } from "@/lib/survey/questions";
 import type { Answers, CharacterText, Parts, Village } from "@/lib/types";
 import "./survey.css";
@@ -33,13 +34,6 @@ const FALLBACK_TEXT: CharacterText = {
 
 const NAME_MAX = 8;
 const NICKNAME_MAX = 10;
-
-/** 받침 있으면 a, 없으면 b (예: 을/를) */
-function josa(word: string, withFinal: string, withoutFinal: string) {
-  const last = word.charCodeAt(word.length - 1);
-  if (last < 0xac00 || last > 0xd7a3) return withoutFinal;
-  return (last - 0xac00) % 28 > 0 ? withFinal : withoutFinal;
-}
 
 export function JoinFlow({ villageId }: { villageId: string }) {
   const [stage, setStage] = useState<Stage>("loading");
@@ -129,7 +123,14 @@ export function JoinFlow({ villageId }: { villageId: string }) {
     );
   }
 
-  return <Done villageId={villageId} owner={owner} parts={answersToParts(progress.answers)} />;
+  return (
+    <Done
+      villageId={villageId}
+      owner={owner}
+      residentId={progress.residentId}
+      parts={answersToParts(progress.answers)}
+    />
+  );
 }
 
 function Missing() {
@@ -473,7 +474,17 @@ function Reveal({
 
 /* ───────────────────────── 완료 ───────────────────────── */
 
-function Done({ villageId, owner, parts }: { villageId: string; owner: string; parts: Parts }) {
+function Done({
+  villageId,
+  owner,
+  residentId,
+  parts,
+}: {
+  villageId: string;
+  owner: string;
+  residentId: string | null;
+  parts: Parts;
+}) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
       <div className="animate-[bounce-in_600ms_ease-out]">
@@ -486,7 +497,10 @@ function Done({ villageId, owner, parts }: { villageId: string; owner: string; p
         </p>
       </div>
       <div className="flex w-full flex-col gap-2">
-        <Link href={`/v/${villageId}`} className="btn-secondary">
+        <Link
+          href={residentId ? `/v/${villageId}?welcome=${residentId}` : `/v/${villageId}`}
+          className="btn-secondary"
+        >
           {owner}네 마을 구경하기
         </Link>
       </div>
