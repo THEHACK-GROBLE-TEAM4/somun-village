@@ -1,208 +1,226 @@
 /**
  * 20문항 정의 (담당: B). 설문 화면, 답→파츠 매핑, 리포트 집계가 모두 이 파일을 본다.
+ * 어느 문항이 어디에 쓰이는지는 roles.ts에 모아 두었다.
  *
- * 문구(text, label)는 자유롭게 고쳐도 되지만 id는 절대 바꾸지 않는다.
+ * 문구(template, label)는 자유롭게 고쳐도 되지만 id는 절대 바꾸지 않는다.
  * 저장된 응답과 집계가 id에 묶여 있어서, id가 바뀌면 이미 받은 응답이 깨진다.
+ *
+ * 문구 안의 {이름}은 마을 주인 이름으로, 바로 뒤의 {을/를}·{은/는}·{이/가}·{이랑/랑}은
+ * 이름 끝 받침에 맞는 조사로 바뀐다 (renderText).
  */
 import type { Answers, QuestionId } from "@/lib/types";
+import { josa } from "./josa";
+import { CHEER_MAX, SCENE_MAX } from "./roles";
 
-export type Section = "image" | "personality" | "year2026" | "relation";
+export type Section = "impression" | "personality" | "imagine" | "year" | "message";
 
 export const SECTION_LABELS: Record<Section, string> = {
-  image: "첫인상과 이미지",
+  impression: "첫인상과 지금",
   personality: "성격",
-  year2026: "2026년의 나",
-  relation: "관계와 2027",
+  imagine: "만약에",
+  year: "올해와 내년",
+  message: "마음 전하기",
 };
 
-export type ChoiceOption = { id: string; label: string };
+/** 이름이 없을 때(리포트·통계 화면) 쓰는 자리 표시 */
+export const NAME_PLACEHOLDER = "○○";
 
-export type ChoiceQuestion = {
+/** "{이름}{을/를} 동물로 치면?" → "세은을 동물로 치면?" */
+export function renderText(template: string, name: string): string {
+  return template.replace(/\{이름\}(?:\{([^/{}]+)\/([^/{}]+)\})?/g, (_, withFinal, withoutFinal) =>
+    withFinal ? name + josa(name, withFinal, withoutFinal) : name,
+  );
+}
+
+export type ChoiceOption = {
+  id: string;
+  /** 이름 자리를 ○○로 채운 문구 (리포트·통계용) */
+  label: string;
+  /** {이름}이 들어 있을 수 있는 원래 문구 (설문 화면용) */
+  template: string;
+};
+
+type Base = {
   id: QuestionId;
   section: Section;
-  kind: "choice";
+  /** 이름 자리를 ○○로 채운 문구 (리포트·통계용) */
   text: string;
-  options: ChoiceOption[];
+  /** {이름}이 들어 있는 원래 문구 (설문 화면용) */
+  template: string;
 };
 
-export type TextQuestion = {
-  id: QuestionId;
-  section: Section;
-  kind: "text";
-  text: string;
-  maxLength: number;
-  placeholder: string;
-};
-
+export type ChoiceQuestion = Base & { kind: "choice"; options: ChoiceOption[] };
+export type TextQuestion = Base & { kind: "text"; maxLength: number; placeholder: string };
 export type Question = ChoiceQuestion | TextQuestion;
 
 const choice = (
   id: QuestionId,
   section: Section,
-  text: string,
+  template: string,
   options: [string, string][],
 ): ChoiceQuestion => ({
   id,
   section,
   kind: "choice",
-  text,
-  options: options.map(([optionId, label]) => ({ id: optionId, label })),
+  template,
+  text: renderText(template, NAME_PLACEHOLDER),
+  options: options.map(([optionId, t]) => ({ id: optionId, template: t, label: renderText(t, NAME_PLACEHOLDER) })),
+});
+
+const text = (
+  id: QuestionId,
+  section: Section,
+  template: string,
+  maxLength: number,
+  placeholder: string,
+): TextQuestion => ({
+  id,
+  section,
+  kind: "text",
+  template,
+  text: renderText(template, NAME_PLACEHOLDER),
+  maxLength,
+  placeholder,
 });
 
 export const QUESTIONS: Question[] = [
-  // 첫인상과 이미지
-  choice("q1", "image", "처음 봤을 때 내 인상은?", [
-    ["cold", "차가워 보였음"],
-    ["gentle", "순해 보였음"],
-    ["loud", "시끄러워 보였음"],
-    ["friendly", "처음부터 친해질 것 같았음"],
-    ["forgot", "솔직히 기억 안 남"],
+  // 첫인상과 지금
+  choice("q1", "impression", "{이름}의 첫인상은?", [
+    ["chic", "시크하고 도도해 보였음"],
+    ["gentle", "순하고 다정해 보였음"],
+    ["smart", "똑똑해 보였음"],
+    ["bright", "밝고 활발해 보였음"],
+    ["quirky", "엉뚱하고 재밌어 보였음"],
   ]),
-  choice("q2", "image", "지금 보는 나는?", [
+  choice("q2", "impression", "처음엔 {이름}{이랑/랑} 얼마나 걸려야 친해질 줄 알았어?", [
+    ["never", "평생 못 친해질 줄 알았음"],
+    ["three_months", "3달은 걸릴 줄 알았음"],
+    ["one_semester", "한 학기는 걸릴 줄 알았음"],
+    ["one_week", "자주 만나면 일주일 안에 친해질 줄 알았음"],
+    ["instant", "바로 친해질 거 같았음"],
+  ]),
+  choice("q3", "impression", "{이름}{을/를} 동물로 치면?", [
+    ["dog", "강아지"],
+    ["cat", "고양이"],
+    ["rabbit", "토끼"],
+    ["bear", "곰"],
+    ["trex", "티라노"],
+  ]),
+  choice("q4", "impression", "지금 네가 보는 {이름}{은/는}?", [
+    ["quiet", "생각보다 조용함"],
     ["warm", "생각보다 따뜻함"],
     ["funny", "생각보다 웃김"],
     ["clumsy", "생각보다 허당"],
-    ["tough", "생각보다 단단함"],
     ["same", "첫인상 그대로"],
-  ]),
-  choice("q3", "image", "나를 동물로 치면?", [
-    ["cat", "고양이"],
-    ["dog", "강아지"],
-    ["quokka", "쿼카"],
-    ["fox", "여우"],
-    ["bear", "곰"],
-    ["sloth", "나무늘보"],
-  ]),
-  choice("q4", "image", "나를 날씨로 표현하면?", [
-    ["sunny", "맑음"],
-    ["cloudy", "흐림"],
-    ["shower", "소나기"],
-    ["rainbow", "무지개"],
-    ["typhoon", "태풍"],
-    ["fog", "안개"],
-  ]),
-  choice("q5", "image", "나를 음료로 치면?", [
-    ["americano", "아이스 아메리카노"],
-    ["strawberry_latte", "딸기라떼"],
-    ["energy", "에너지드링크"],
-    ["greentea", "녹차"],
-    ["cola", "콜라"],
-    ["water", "생수"],
-  ]),
-  choice("q6", "image", "단톡방에서 나는?", [
-    ["mood_maker", "분위기 메이커"],
-    ["reactor", "리액션 담당"],
-    ["infobot", "정보 공유봇"],
-    ["lurker", "읽고 답 안 함"],
-    ["night_owl", "새벽에만 등장"],
   ]),
 
   // 성격
-  choice("q7", "personality", "팀플에서 내 포지션은?", [
-    ["leader", "리더"],
-    ["idea", "아이디어 뱅크"],
-    ["deadline", "마감 요정"],
-    ["mood", "분위기 담당"],
-    ["solver", "조용한 해결사"],
+  choice("q5", "personality", "단톡방에서 {이름}{은/는}?", [
+    ["mood_maker", "분위기 메이커"],
+    ["reactor", "리액션 담당"],
+    ["infobot", "정보 공유봇"],
+    ["ghost", "프로 읽씹+안읽씹러"],
+    ["bungae", "번개러(오늘 몇 시에 어디 ㄱ)"],
   ]),
-  choice("q8", "personality", "여행 가면 나는?", [
-    ["excel", "엑셀로 일정 짜는 타입"],
-    ["rough", "대충 큰 틀만"],
-    ["go", "일단 가 보는 타입"],
-    ["follow", "따라가는 타입"],
-  ]),
-  choice("q9", "personality", "화났을 때 나는?", [
+  choice("q6", "personality", "화났을 때 {이름}{은/는}?", [
+    ["rarely", "화를 잘 안 냄"],
     ["direct", "바로 말함"],
     ["bottle", "티 안 내고 쌓아 둠"],
-    ["face", "표정에 다 드러남"],
     ["food", "맛있는 거 먹으면 풀림"],
-    ["never", "화내는 걸 본 적 없음"],
+    ["explode", "폭발"],
   ]),
-  choice("q10", "personality", "나한테 고민 상담하면?", [
+  choice("q7", "personality", "{이름}에게 고민 상담하면?", [
+    ["listen", "열심히 들어 줌"],
+    ["empathy", "최강 공감러"],
     ["solution", "해결책을 줌"],
-    ["listen", "끝까지 들어 줌"],
     ["angry_together", "같이 화내 줌"],
     ["laugh", "웃기게 넘겨 줌"],
   ]),
-  choice("q11", "personality", "내 텐션 그래프는?", [
-    ["always_high", "항상 높음"],
-    ["close_only", "친한 사람 앞에서만 폭발"],
-    ["night", "밤에만 높음"],
-    ["calm", "늘 잔잔함"],
+  choice("q8", "personality", "{이름}의 텐션 그래프 모양은?", [
+    ["always_max", "늘 최고치"],
+    ["close_only", "친한 사람 앞에서만 급상승"],
+    ["rising", "시간이 지날수록 상승"],
+    ["flat", "잔잔한 일직선"],
+    ["roller", "롤러코스터"],
   ]),
-  choice("q12", "personality", "내 숨겨진 매력은?", [
-    ["delicate", "의외의 섬세함"],
+  choice("q9", "personality", "{이름}의 핵심 매력은?", [
+    ["looks", "수려한 외모(예쁨/잘생김)"],
+    ["kind", "다정함"],
+    ["lovely", "뭘 해도 사랑스러움"],
+    ["funny", "웃김을 타고남"],
+    ["cool", "항상 멋짐"],
+  ]),
+  choice("q10", "personality", "{이름}의 숨겨진 매력은?", [
+    ["kind", "의외의 다정함"],
     ["smart", "의외의 똑똑함"],
     ["funny", "의외의 웃김"],
-    ["kind", "의외의 다정함"],
+    ["charisma", "의외의 카리스마"],
     ["grit", "의외의 끈기"],
   ]),
 
-  // 2026년의 나
-  choice("q13", "year2026", "올해 나를 한 단어로?", [
-    ["godsaeng", "갓생"],
-    ["growth", "성장"],
-    ["romance", "낭만"],
-    ["wander", "방황"],
-    ["survive", "생존"],
-    ["chaos", "혼돈"],
+  // 만약에
+  choice("q11", "imagine", "좀비 사태가 터지면 {이름}{은/는}?", [
+    ["leader", "리더가 돼서 사람들을 이끈다"],
+    ["survivor", "끝까지 살아남는 생존왕"],
+    ["first_out", "첫날 탈락"],
+    ["zombie_friend", "좀비랑 친구 먹는다"],
+    ["napping", "이미 대피소에서 낮잠 중"],
   ]),
-  choice("q14", "year2026", "올해 내 이야기의 장르는?", [
-    ["growth_drama", "성장 드라마"],
-    ["sitcom", "시트콤"],
-    ["romance", "청춘 로맨스"],
-    ["survival", "서바이벌"],
-    ["documentary", "다큐멘터리"],
+  choice("q12", "imagine", "{이름}{이/가} 갑자기 유튜버가 된다면 채널 주제는?", [
+    ["fashion", "패션·꾸미기"],
     ["mukbang", "먹방"],
+    ["workout", "운동"],
+    ["variety", "예능"],
+    ["godsaeng", "갓생 브이로그"],
   ]),
-  choice("q15", "year2026", "올해 내가 제일 많이 한 말 같은 건?", [
-    ["hungry", "“배고파”"],
-    ["tired", "“피곤해”"],
-    ["can_do", "“할 수 있다”"],
-    ["lol", "“ㅋㅋㅋㅋ”"],
-    ["whatever", "“아 몰라”"],
-    ["lets_go", "“가자!”"],
+  choice("q13", "imagine", "너랑 하루 동안 몸이 바뀐다면 {이름}{은/는}?", [
+    ["insider", "{이름}의 인싸력으로 약속 다 나감"],
+    ["homebody", "하루 종일 집에만 있음"],
+    ["homework", "밀린 과제랑 할 일 대신 끝내 줌"],
+    ["treat", "네 이름으로 밥 사 주고 다님"],
+    ["police", "경찰서에 신고함"],
   ]),
-  choice("q16", "year2026", "나에게 상을 준다면?", [
-    ["diligent", "성실상"],
-    ["laugh", "웃음상"],
-    ["insider", "인싸상"],
-    ["survival", "생존상"],
-    ["twist", "반전상"],
-    ["mukbang", "먹방상"],
-  ]),
-  {
-    id: "q17",
-    section: "year2026",
-    kind: "text",
-    text: "올해 나의 명장면을 한 단어로",
-    maxLength: 10,
-    placeholder: "예: 축제 무대",
-  },
 
-  // 관계와 2027
-  choice("q18", "relation", "나랑 친해지는 데 걸리는 시간은?", [
-    ["five_min", "5분"],
-    ["one_meal", "밥 한 끼"],
-    ["one_semester", "한 학기"],
-    ["still", "아직도 친해지는 중"],
+  // 올해와 내년
+  choice("q14", "year", "올해 {이름}{이/가} 제일 많이 한 말 같은 건?", [
+    ["hungry", "“배고파”"],
+    ["go_home", "“집 가고 싶다”"],
+    ["can_do", "“할 수 있다!”"],
+    ["lol", "“ㅋㅋㅋㅋ”"],
+    ["yare", "“야르”"],
   ]),
-  choice("q19", "relation", "2027년 나에게 어울리는 키워드는?", [
-    ["challenge", "도전"],
+  choice("q15", "year", "올해 {이름}의 키워드는?", [
+    ["survive", "생존"],
     ["godsaeng", "갓생"],
-    ["travel", "여행"],
-    ["rest", "휴식"],
-    ["love", "연애"],
-    ["jackpot", "대박"],
+    ["chaos", "혼돈"],
+    ["romance", "낭만"],
+    ["challenge", "도전"],
   ]),
-  {
-    id: "q20",
-    section: "relation",
-    kind: "text",
-    text: "나에게 응원 한마디",
-    maxLength: 40,
-    placeholder: "40자까지 쓸 수 있어요",
-  },
+  choice("q16", "year", "올해 초와 비교해서 {이름}{은/는} 뭐가 제일 달라졌어?", [
+    ["brighter", "더 밝아짐"],
+    ["warmer", "따뜻해짐"],
+    ["stronger", "더 단단해짐"],
+    ["mature", "분위기가 성숙해짐"],
+    ["cooler", "더 멋있어짐"],
+  ]),
+  choice("q17", "year", "올해 {이름}{은/는} 너한테 어떤 사람이었어?", [
+    ["role_model", "롤모델"],
+    ["soulmate", "다시 만나기 힘들 소울메이트"],
+    ["comedian", "영원한 나의 개그맨"],
+    ["vitamin", "비타민"],
+    ["pillar", "정신적 지주"],
+  ]),
+  choice("q18", "year", "내년의 {이름}{이/가} 어떻게 살았으면 좋겠어?", [
+    ["challenge", "더 과감하게 도전하기"],
+    ["godsaeng", "꾸준히 갓생 살기"],
+    ["rest", "푹 쉬면서 건강 챙기기"],
+    ["love", "사랑에 빠지기"],
+    ["enjoy", "하고 싶은 거 다 하며 즐기기"],
+  ]),
+
+  // 마음 전하기
+  text("q19", "message", "올해 {이름}{이랑/랑} 함께하며 기억에 남았던 순간은?", SCENE_MAX, "예: 시험 끝나고 같이 먹은 떡볶이"),
+  text("q20", "message", "{이름}에게 응원 한마디!", CHEER_MAX, "40자까지 쓸 수 있어요"),
 ];
 
 const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));

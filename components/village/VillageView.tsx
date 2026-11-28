@@ -10,18 +10,16 @@ import { SaveVillageStoryButton } from "@/components/share/StoryButtons";
 import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { getVillage, listResidents, mayorHouseState } from "@/lib/data";
-import { josa } from "@/lib/survey/josa";
 import { optionLabel } from "@/lib/survey/questions";
-import type { QuestionId, Resident, Village } from "@/lib/types";
+import { ROLE, TAG_QUESTIONS } from "@/lib/survey/roles";
+import type { Resident, Village } from "@/lib/types";
 import { chatChance, MAYOR_SPOT, placeResidents, type Placed, seeded } from "./layout";
 import { House, MayorHouse, RecruitSign, SceneBackground } from "./scene";
 import "./village.css";
 
 type Loaded = { village: Village; residents: Resident[] };
 
-const TAG_QUESTIONS: QuestionId[] = ["q8", "q9", "q10"];
-
-/** 성격 태그 id → 글 (q8~q10 중 그 id를 가진 문항에서 찾는다) */
+/** 성격 태그 id → 글 (태그 문항 중 그 id를 가진 문항에서 찾는다) */
 function tagLabel(id: string) {
   for (const q of TAG_QUESTIONS) {
     const label = optionLabel(q, id);
@@ -56,12 +54,11 @@ export function VillageView({ villageId }: { villageId: string }) {
 
   const residents = data && data !== "missing" ? data.residents : null;
 
-  // 말풍선: 타이머 하나로 2초마다 주민별 확률(Q6)에 따라 한 명씩 말하게 한다
+  // 말풍선: 타이머 하나로 2초마다 주민별 확률(Q5 단톡방)에 따라 한 명씩 말하게 한다
   useEffect(() => {
     if (!residents?.length) return;
     const timer = setInterval(() => {
-      const hour = new Date().getHours();
-      const speakers = residents.filter((r) => r.lines.length && Math.random() < chatChance(r.chatStyle, hour));
+      const speakers = residents.filter((r) => r.lines.length && Math.random() < chatChance(r.chatStyle));
       if (!speakers.length) return;
       const r = speakers[Math.floor(Math.random() * speakers.length)];
       const text = r.lines[Math.floor(Math.random() * r.lines.length)];
@@ -76,7 +73,7 @@ export function VillageView({ villageId }: { villageId: string }) {
   if (data === "missing") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-lg font-bold">마을을 찾을 수 없어요</p>
+        <p className="text-lg font-bold">없는 마을이에요</p>
         <Link href="/" className="btn-secondary">
           내 마을 만들기
         </Link>
@@ -93,7 +90,7 @@ export function VillageView({ villageId }: { villageId: string }) {
   const share = async () => {
     const shareData = {
       title: `${village.ownerName}네 마을 주민 모집 중`,
-      text: `${village.ownerName}${josa(village.ownerName, "을", "를")} 어떻게 생각하는지 답하면 내 캐릭터가 마을에 입주해요!`,
+      text: `질문 20개에 답하면 캐릭터가 만들어져서 ${village.ownerName}네 마을에 살게 돼요`,
       url: joinUrl,
     };
     try {
@@ -142,7 +139,7 @@ export function VillageView({ villageId }: { villageId: string }) {
         {/* 이장님 (특별 캐릭터): 결제해서 리포트가 만들어지면 집 앞에 선다 */}
         {mayor === "done" && village.specialParts && (
           <Abs x={MAYOR_SPOT.x + 13} y={MAYOR_SPOT.y + 4} z={Math.round(MAYOR_SPOT.y) + 2}>
-            <Character parts={village.specialParts} size={46} crown title={`${village.ownerName} 이장님`} />
+            <Character parts={village.specialParts} size={62} crown title={`${village.ownerName} 이장님`} />
           </Abs>
         )}
 
@@ -178,30 +175,30 @@ export function VillageView({ villageId }: { villageId: string }) {
         {mayor === "empty" && (
           <>
             <p className="text-sm font-bold">
-              주민 {left}명만 더 오면 이장님 집 공사가 시작돼요
+              주민이 {left}명 더 오면 이장님 집을 짓기 시작해요
             </p>
             <div className="flex gap-1.5">
               {Array.from({ length: MIN_RESIDENTS_FOR_REPORT }, (_, i) => (
                 <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-amber-500" : "bg-black/10"}`} />
               ))}
             </div>
-            <p className="text-xs opacity-60">5명이 모이면 친구들이 본 진짜 {village.ownerName}, 특별 캐릭터를 열 수 있어요.</p>
+            <p className="text-xs opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
           </>
         )}
         {mayor === "building" && (
           <>
-            <p className="text-sm font-bold">이장님 집 공사 중! 🏗️</p>
-            <p className="text-xs opacity-60">친구 {count}명이 완성한 특별 캐릭터가 입주를 기다리고 있어요.</p>
+            <p className="text-sm font-bold">이장님 집 공사 중</p>
+            <p className="text-xs opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
             <Link href={`/v/${villageId}/report`} className="mt-1 text-sm font-bold text-amber-700">
-              마을 주인이라면 리포트 열기 →
+              내 마을이면 리포트 열기 →
             </Link>
           </>
         )}
         {mayor === "done" && (
           <>
-            <p className="text-sm font-bold">이장님이 입주했어요 👑</p>
+            <p className="text-sm font-bold">이장님이 이사 왔어요</p>
             <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
-              마을 주인이라면 리포트 보기 →
+              내 마을이면 리포트 보기 →
             </Link>
           </>
         )}
@@ -209,7 +206,7 @@ export function VillageView({ villageId }: { villageId: string }) {
 
       <div className="flex flex-col gap-2 px-5 pt-4 pb-8">
         <button className="btn-primary" onClick={share}>
-          {copied ? "링크를 복사했어요!" : "링크 공유해서 주민 모집하기"}
+          {copied ? "링크 복사됨" : "링크 보내서 주민 모으기"}
         </button>
         <SaveVillageStoryButton
           villageId={villageId}
@@ -286,7 +283,7 @@ function Walker({
             </span>
           )}
           <span className="vl-bob block">
-            <Character parts={resident.parts} size={46} title={resident.name} />
+            <Character parts={resident.parts} size={60} title={resident.name} />
           </span>
           <span className="absolute top-full left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-1.5 text-[9px] font-bold whitespace-nowrap">
             {resident.name}
@@ -298,7 +295,7 @@ function Walker({
 }
 
 function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () => void }) {
-  const title = resident.title ? optionLabel("q16", resident.title) : null;
+  const title = resident.title ? optionLabel(ROLE.award, resident.title) : null;
   return (
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
@@ -307,7 +304,7 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
         role="dialog"
         aria-label={`${resident.name} 프로필`}
       >
-        <Character parts={resident.parts} size={130} />
+        <Character parts={resident.parts} size={150} />
         {title && (
           <span className="rounded-full bg-amber-500 px-3 py-0.5 text-xs font-bold text-white">{title}</span>
         )}
@@ -329,7 +326,7 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
           </div>
         )}
         <p className="text-xs opacity-50">
-          {resident.nickname ? `from. ${resident.nickname}` : "익명의 친구가 보냈어요"}
+          {resident.nickname ? `from. ${resident.nickname}` : "익명"}
         </p>
         <button className="btn-secondary w-full" onClick={onClose}>
           닫기

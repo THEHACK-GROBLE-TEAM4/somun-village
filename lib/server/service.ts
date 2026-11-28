@@ -15,6 +15,7 @@ import type {
 } from "@/lib/types";
 import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
+import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
 import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
@@ -88,7 +89,7 @@ function parseAnswers(input: unknown): Answers {
   const answers: Answers = {};
   for (const [key, value] of Object.entries(input)) {
     if (!QUESTION_ID.test(key) || typeof value !== "string") continue;
-    answers[key as QuestionId] = value.trim().slice(0, 40);
+    answers[key as QuestionId] = value.trim().slice(0, Math.max(SCENE_MAX, CHEER_MAX));
   }
   if (Object.keys(answers).length === 0) {
     throw new AppError("설문 응답이 비어 있어요.");
@@ -140,8 +141,8 @@ export async function addResident(
   }
 
   // 직접 쓴 글은 저장하기 전에 한 번에 걸러 낸다 (금칙어 → LLM)
-  const scene = answers.q17?.slice(0, 10) || null;
-  const cheer = answers.q20 || null;
+  const scene = answers[ROLE.scene]?.slice(0, SCENE_MAX) || null;
+  const cheer = answers[ROLE.cheer]?.slice(0, CHEER_MAX) || null;
   const items = [
     { kind: "캐릭터 이름", text: name },
     { kind: "닉네임", text: nickname },
@@ -167,11 +168,11 @@ export async function addResident(
     name,
     intro,
     lines,
-    title: answers.q16 ?? "",
-    tags: [answers.q8, answers.q9, answers.q10].filter(Boolean),
+    title: answers[ROLE.award] ?? "",
+    tags: TAG_QUESTIONS.map((q) => answers[q]).filter(Boolean),
     scene: sceneOk ? scene : null,
-    chatStyle: answers.q6 ?? "",
-    closeness: answers.q18 ?? "",
+    chatStyle: answers[ROLE.chat] ?? "",
+    closeness: answers[ROLE.closeness] ?? "",
     nickname,
     createdAt: Date.now(),
   };
@@ -330,10 +331,10 @@ function analysisInput(report: Report, ownerName: string): Record<string, unknow
   const sc = report.specialCharacter;
   const distribution: Record<string, Record<string, number>> = {};
   for (const [id, counts] of Object.entries(report.stats) as [QuestionId, Record<string, number>][]) {
-    distribution[questionText(id)] = Object.fromEntries(
+    distribution[questionText(id, ownerName)] = Object.fromEntries(
       Object.entries(counts)
         .sort((a, b) => b[1] - a[1])
-        .map(([choiceId, n]) => [choiceText(id, choiceId), n]),
+        .map(([choiceId, n]) => [choiceText(id, choiceId, ownerName), n]),
     );
   }
   return {
@@ -348,9 +349,9 @@ function analysisInput(report: Report, ownerName: string): Record<string, unknow
     ),
     "전체 일치도": percent(sc.overallMatch),
     "의견이 갈린 문항": report.splitQuestions.map((s) => ({
-      "문항": questionText(s.questionId),
+      "문항": questionText(s.questionId, ownerName),
       "상위 응답": s.top.map((t) => ({
-        "응답": choiceText(s.questionId, t.choiceId),
+        "응답": choiceText(s.questionId, t.choiceId, ownerName),
         "인원": t.count,
       })),
     })),

@@ -69,9 +69,8 @@ export function seeded(seed: string) {
   };
 }
 
-/** Q6 단톡 스타일 → 말풍선 확률 (2초마다 한 번 뽑을 때) */
-export function chatChance(chatStyle: string, hour: number): number {
-  const night = hour >= 22 || hour < 5;
+/** Q5 단톡방 → 말풍선 확률 (2초마다 한 번 뽑을 때) */
+export function chatChance(chatStyle: string): number {
   switch (chatStyle) {
     case "mood_maker":
       return 0.35;
@@ -79,10 +78,10 @@ export function chatChance(chatStyle: string, hour: number): number {
       return 0.28;
     case "infobot":
       return 0.18;
-    case "lurker":
-      return 0.03; // 읽고 답 안 함 → 거의 말 안 함
-    case "night_owl":
-      return night ? 0.3 : 0; // 새벽에만 등장 → 밤에만 말함
+    case "ghost":
+      return 0.03; // 프로 읽씹+안읽씹러 → 거의 말 안 함
+    case "bungae":
+      return 0.32; // 번개러 → 자주 "만나자!"
     default:
       return 0.15;
   }
