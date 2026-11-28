@@ -6,15 +6,16 @@ import { buildReport, type ReportInput } from "@/lib/report/aggregate";
 import type {
   Answers,
   CharacterText,
+  Domain,
   Parts,
   QuestionId,
   Report,
   Resident,
   Village,
 } from "@/lib/types";
-import { choiceText, questionText } from "@/lib/report/labels";
+import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
-import { adviceWithLlm, characterTextWithLlm } from "./llm";
+import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
 
@@ -221,8 +222,9 @@ export async function redeemCode(
 
 /**
  * 최신 리포트. 잠겨 있으면 null.
- * 리포트는 결제(해제) 뒤 주인이 처음 열 때 그 시점의 응답으로 만들어 저장하고, 그다음부터는 저장된 것을 보여 준다.
+ * 리포트(숫자 집계)는 결제(해제) 뒤 주인이 처음 열 때 그 시점의 응답으로 만들어 저장하고, 그다음부터는 저장된 것을 보여 준다.
  * 해제 방식(코드·웹훅)과 상관없이 reportVersion 만 올라가면 여기서 만들어진다.
+ * 분석 본문(LLM)은 여기서 쓰지 않는다. 화면이 analyzeReport 를 따로 부른다.
  */
 export async function getReport(
   villageId: string,
@@ -234,45 +236,129 @@ export async function getReport(
   if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
   if (village.reportVersion < 1) return null;
 
-  const existing = await store.getReport(villageId, village.reportVersion);
-  if (existing) return existing;
-
-  const [residents, privates] = await Promise.all([
-    store.listResidents(villageId),
-    store.listResidentPrivates(villageId),
-  ]);
-  const inputs: ReportInput[] = residents
-    .filter((r) => privates[r.id])
-    .map((r) => ({
-      id: r.id,
-      parts: r.parts,
-      answers: privates[r.id].answers,
-      scene: r.scene,
-      cheerOk: privates[r.id].cheerOk,
-    }));
-  const report = buildReport(
-    villageId,
-    village.reportVersion,
-    inputs,
-    Date.now(),
-  );
-  // 문장만 LLM 이 쓴다. 실패하면 null 로 두고 화면이 기본 문장을 쓴다.
-  report.advice = await adviceWithLlm(report.residentCount, adviceInput(report));
-  return store.saveReportOnce(report);
+  let report = await store.getReport(villageId, village.reportVersion);
+  if (!report) {
+    const [residents, privates] = await Promise.all([
+      store.listResidents(villageId),
+      store.listResidentPrivates(villageId),
+    ]);
+    const inputs: ReportInput[] = residents
+      .filter((r) => privates[r.id])
+      .map((r) => ({
+        id: r.id,
+        parts: r.parts,
+        answers: privates[r.id].answers,
+        scene: r.scene,
+        cheerOk: privates[r.id].cheerOk,
+      }));
+    const built = buildReport(villageId, village.reportVersion, inputs, Date.now());
+    // LLM 키가 없으면 분석을 쓸 수 없으니 처음부터 기본 리포트로 둔다
+    if (!llmEnabled()) built.analysisStatus = "failed";
+    report = await store.saveReportOnce(built);
+  }
+  if (!village.specialParts) {
+    await store.setSpecialParts(villageId, report.specialCharacter.parts);
+  }
+  return normalizeReport(report);
 }
 
-/** 조언에 넘기는 집계: 2027 키워드(q19)와 성격(q7~q12) 문항의 선택지 문구별 인원 */
-function adviceInput(report: Report): Record<string, Record<string, number>> {
-  const ids: QuestionId[] = ["q19", "q7", "q8", "q9", "q10", "q11", "q12"];
-  const result: Record<string, Record<string, number>> = {};
-  for (const id of ids) {
-    const counts = report.stats[id];
-    if (!counts) continue;
-    result[questionText(id)] = Object.fromEntries(
-      Object.entries(counts).map(([choiceId, n]) => [choiceText(id, choiceId), n]),
+/** 예전 모양으로 저장된 리포트를 지금 모양으로 맞춘다 */
+function normalizeReport(report: Report): Report {
+  const scenes = (report.scenes as unknown[]).map((scene) =>
+    typeof scene === "string" ? { text: scene, count: 1 } : (scene as Report["scenes"][number]),
+  );
+  return {
+    ...report,
+    scenes,
+    analysisStatus: report.analysisStatus ?? (report.analysis ? "ready" : "pending"),
+    analysis: report.analysis ?? null,
+    analysisStartedAt: report.analysisStartedAt ?? null,
+  };
+}
+
+/** 다른 요청이 분석을 쓰는 중이라고 보는 시간. 이보다 오래되면 멈춘 것으로 보고 다시 쓴다 */
+const ANALYSIS_STALE_MS = 90_000;
+
+/**
+ * 분석 본문을 쓴다 (Opus, 수십 초). 이미 있거나 다른 요청이 쓰는 중이면 지금 리포트를 그대로 돌려준다.
+ * 실패하면 failed 로 표시하고, 화면은 집계만으로 된 기본 리포트를 보여 주며 다시 시도할 수 있다.
+ */
+export async function analyzeReport(
+  villageId: string,
+  ownerToken: unknown,
+): Promise<Report | null> {
+  const report = await getReport(villageId, ownerToken);
+  if (!report || report.analysisStatus === "ready") return report;
+
+  const store = await getStore();
+  if (!llmEnabled()) {
+    // 키가 없으면 쓸 수 없다. 기다리지 않게 실패로 표시해 기본 리포트를 보여 준다
+    if (report.analysisStatus === "pending") {
+      await store.saveAnalysis(villageId, report.version, null);
+    }
+    return { ...report, analysisStatus: "failed" };
+  }
+  const claimed = await store.claimAnalysis(
+    villageId,
+    report.version,
+    Date.now(),
+    ANALYSIS_STALE_MS,
+  );
+  if (!claimed) return { ...report, analysisStatus: "pending" };
+
+  const village = await store.getVillage(villageId);
+  const ownerName = village?.ownerName ?? "마을 주인";
+  const analysis = await analysisWithLlm(ownerName, analysisInput(report, ownerName));
+  await store.saveAnalysis(villageId, report.version, analysis);
+  return {
+    ...report,
+    analysis,
+    analysisStatus: analysis ? "ready" : "failed",
+    analysisStartedAt: null,
+  };
+}
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+/**
+ * 분석에 넘기는 집계. 숫자는 전부 코드가 계산한 것이다.
+ * - 키는 띄어쓴 한국어로 쓴다 (모델이 키 이름을 본문에 그대로 옮겨 쓴다)
+ * - 일치도는 "61%" 문자열로 (소수로 넘기면 본문에 0.61로 나온다)
+ * - 문항·선택지는 id 대신 문구로
+ */
+function analysisInput(report: Report, ownerName: string): Record<string, unknown> {
+  const sc = report.specialCharacter;
+  const distribution: Record<string, Record<string, number>> = {};
+  for (const [id, counts] of Object.entries(report.stats) as [QuestionId, Record<string, number>][]) {
+    distribution[questionText(id)] = Object.fromEntries(
+      Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([choiceId, n]) => [choiceText(id, choiceId), n]),
     );
   }
-  return result;
+  return {
+    "주인": ownerName,
+    "응답한 친구 수": report.residentCount,
+    "문항별 분포": distribution,
+    "영역별 일치도": Object.fromEntries(
+      (Object.entries(sc.domainMatch) as [Domain, number][]).map(([d, v]) => [
+        DOMAIN_LABEL[d],
+        percent(v),
+      ]),
+    ),
+    "전체 일치도": percent(sc.overallMatch),
+    "의견이 갈린 문항": report.splitQuestions.map((s) => ({
+      "문항": questionText(s.questionId),
+      "상위 응답": s.top.map((t) => ({
+        "응답": choiceText(s.questionId, t.choiceId),
+        "인원": t.count,
+      })),
+    })),
+    "친구들이 꼽은 명장면": report.scenes.map((scene) => ({
+      "장면": scene.text,
+      "꼽은 친구 수": scene.count,
+    })),
+  };
 }
 
 /**

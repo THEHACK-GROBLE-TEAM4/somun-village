@@ -31,6 +31,8 @@ export type Village = {
   residentCount: number;
   /** 결제해서 연 리포트의 최신 버전. 0이면 아직 잠겨 있다. */
   reportVersion: number;
+  /** 이장님(특별 캐릭터) 생김새. 리포트가 만들어지면 채워지고, 방문자도 마을에서 본다 */
+  specialParts?: Parts | null;
   createdAt: number;
 };
 
@@ -133,11 +135,33 @@ export type Report = {
   firstImpression: { before: ChoiceId; after: ChoiceId };
   /** 의견이 갈린 문항 TOP 3 */
   splitQuestions: SplitQuestion[];
-  /** 친구들이 꼽은 명장면 (q17, 필터 통과한 것만) */
-  scenes: string[];
-  /** 2027 조언 문장. LLM 연결 전이거나 실패하면 null (화면이 기본 문장을 쓴다) */
-  advice: string | null;
+  /** 친구들이 꼽은 명장면 (q17, 필터 통과한 것만). 같은 글은 묶어서 센다 */
+  scenes: { text: string; count: number }[];
   /** 응원 한마디 전체 (q20, 필터 통과한 것만) */
   cheers: string[];
+  /**
+   * 분석 본문 (LLM이 위 집계만 근거로 쓴 글).
+   * pending: 아직 없거나 쓰는 중 / ready: 있음 / failed: 실패 (화면은 집계만으로 된 기본 리포트를 보여 준다)
+   */
+  analysisStatus: "pending" | "ready" | "failed";
+  analysis: ReportAnalysis | null;
+  /** 분석을 쓰기 시작한 시각 (두 요청이 동시에 쓰지 않도록) */
+  analysisStartedAt: number | null;
   createdAt: number;
+};
+
+/** 리포트 분석 본문. 존댓말 분석체, 모든 해석에 집계 숫자를 근거로 단다 */
+export type ReportAnalysis = {
+  /** 칭호 (12자 이내) */
+  title: string;
+  /** 총평 */
+  summary: string;
+  /** 본문 5개 절: 첫인상과 지금 / 일하고 움직이는 방식 / 감정과 관계 / 친구마다 다르게 보이는 얼굴 / 2026년이라는 시간 */
+  sections: { heading: string; body: string }[];
+  /** 강점 3개 */
+  strengths: string[];
+  /** 성장 포인트 2개 */
+  growth: string[];
+  /** 2027년을 위한 제언 */
+  advice2027: string;
 };

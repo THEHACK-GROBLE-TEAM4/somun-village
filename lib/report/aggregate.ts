@@ -41,6 +41,12 @@ export function domainOf(questionId: QuestionId): Domain | null {
 
 const DOMAINS: Domain[] = ["image", "personality", "year2026", "relation"];
 
+/**
+ * 의견이 갈렸다고 볼 최다 답 비율의 상한. 5명이면 3:2·3:1:1(60%)까지 갈린 것으로 보고,
+ * 4:1(80%)처럼 거의 모인 문항은 빼서 "누구에겐 ~ 3명, 누구에겐 ~ 1명" 같은 어색한 문장을 막는다.
+ */
+export const SPLIT_MAX_TOP_SHARE = 0.6;
+
 const isObjective = (id: QuestionId) =>
   domainOf(id) !== null && !FREE_TEXT_QUESTIONS.includes(id);
 
@@ -139,9 +145,9 @@ export function buildReport(
     ]),
   ) as Parts;
 
-  // 의견이 갈린 문항: 답이 2가지 이상인 문항 중 최다 답 비율이 낮은 순
+  // 의견이 갈린 문항: 답이 2가지 이상이고 최다 답 비율이 SPLIT_MAX_TOP_SHARE 이하인 문항, 비율이 낮은 순
   const splitQuestions: SplitQuestion[] = [...counts]
-    .filter(([, c]) => c.size >= 2)
+    .filter(([id, c]) => c.size >= 2 && (agreement.get(id) ?? 1) <= SPLIT_MAX_TOP_SHARE + 1e-9)
     .map(([questionId, c]) => {
       const sorted = [...c].sort((a, b) => b[1] - a[1]);
       return {
@@ -178,13 +184,15 @@ export function buildReport(
     stats,
     firstImpression: { before: modeAnswer("q1"), after: modeAnswer("q2") },
     splitQuestions,
-    scenes: residents
-      .map((r) => r.scene)
-      .filter((scene): scene is string => Boolean(scene)),
-    advice: null,
+    scenes: [
+      ...countValues(residents.map((r) => r.scene?.trim() || undefined)),
+    ].map(([text, count]) => ({ text, count })),
     cheers: residents
       .filter((r) => r.cheerOk && r.answers.q20)
       .map((r) => r.answers.q20),
+    analysisStatus: "pending",
+    analysis: null,
+    analysisStartedAt: null,
     createdAt: now,
   };
 }

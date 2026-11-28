@@ -57,20 +57,25 @@ test("문항별 분포와 최다 응답", () => {
   assert.equal(report.residentCount, 3);
   assert.equal(report.version, 1);
   assert.equal(report.createdAt, 123);
-  assert.equal(report.advice, null);
+  assert.equal(report.analysisStatus, "pending");
+  assert.equal(report.analysis, null);
 });
 
-test("주관식은 분포에서 빠지고, 명장면·응원은 필터 통과한 것만 모인다", () => {
+test("주관식은 분포에서 빠지고, 명장면은 묶어서 세고, 응원은 필터 통과한 것만 모인다", () => {
   const residents = [
     resident("a", { q1: "cold", q17: "축제 무대", q20: "화이팅" }),
     resident("b", { q1: "cold", q20: "나쁜 말" }, { scene: null, cheerOk: false }),
     resident("c", { q1: "cold", q17: "엠티", q20: "늘 고마워" }),
+    resident("d", { q1: "cold", q17: " 축제 무대 " }, { cheerOk: false }),
   ];
   const report = buildReport("v1", 1, residents, 0);
 
   assert.equal(report.stats.q17, undefined);
   assert.equal(report.stats.q20, undefined);
-  assert.deepEqual(report.scenes, ["축제 무대", "엠티"]);
+  assert.deepEqual(report.scenes, [
+    { text: "축제 무대", count: 2 },
+    { text: "엠티", count: 1 },
+  ]);
   assert.deepEqual(report.cheers, ["화이팅", "늘 고마워"]);
 });
 
@@ -85,7 +90,7 @@ test("동점이면 먼저 입주한 주민의 답을 고른다", () => {
   assert.equal(report.specialCharacter.parts.body, "fox");
 });
 
-test("의견이 갈린 문항 TOP 3: 최다 답 비율이 낮은 순, 답이 하나뿐인 문항은 제외", () => {
+test("의견이 갈린 문항 TOP 3: 최다 답 비율이 낮은 순, 답이 하나뿐이거나 거의 모인 문항은 제외", () => {
   const residents = [
     resident("a", { q1: "x", q7: "leader", q8: "a", q9: "a", q10: "a" }),
     resident("b", { q1: "x", q7: "quiet", q8: "a", q9: "b", q10: "b" }),
@@ -96,11 +101,29 @@ test("의견이 갈린 문항 TOP 3: 최다 답 비율이 낮은 순, 답이 하
   const ids = report.splitQuestions.map((s) => s.questionId);
 
   // q7, q10: 4가지로 갈림(0.25). 동점이면 답 가짓수, 그다음 문항 번호 순
-  // q9: 2:2 (0.5), q8: 3:1 (0.75), q1: 한 가지라 제외
+  // q9: 2:2 (0.5), q8: 3:1 (0.75) 거의 모여서 제외, q1: 한 가지라 제외
   assert.deepEqual(ids, ["q7", "q10", "q9"]);
   assert.equal(report.splitQuestions[0].topShare, 0.25);
   assert.equal(report.splitQuestions[0].top.length, 2);
   assert.ok(!ids.includes("q1"));
+
+  // 3:1만 있는 경우에는 갈린 문항이 없다
+  const mostlyAgreed = buildReport(
+    "v1",
+    1,
+    [resident("a", { q8: "a" }), resident("b", { q8: "a" }), resident("c", { q8: "a" }), resident("d", { q8: "b" })],
+    0,
+  );
+  assert.deepEqual(mostlyAgreed.splitQuestions, []);
+
+  // 5명 3:2 (60%)는 갈린 것으로 본다
+  const fiveSplit = buildReport(
+    "v1",
+    1,
+    ["a", "b", "c", "d", "e"].map((id, i) => resident(id, { q9: i < 3 ? "hold" : "face" })),
+    0,
+  );
+  assert.deepEqual(fiveSplit.splitQuestions.map((x) => x.questionId), ["q9"]);
 });
 
 test("일치도와 희귀도", () => {

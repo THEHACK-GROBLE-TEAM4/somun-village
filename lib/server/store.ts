@@ -5,7 +5,14 @@ import {
   type PaymentEvent,
   type PaymentEventResult,
 } from "@/lib/payment/groble";
-import type { Answers, Report, Resident, Village } from "@/lib/types";
+import type {
+  Answers,
+  Parts,
+  Report,
+  ReportAnalysis,
+  Resident,
+  Village,
+} from "@/lib/types";
 
 /** 주민의 비공개 정보. 마을 주인 권한을 확인한 서버 코드만 읽는다. */
 export type ResidentPrivate = {
@@ -43,6 +50,23 @@ export interface Store {
    * (두 요청이 동시에 만들어도 한 번 만든 리포트는 바뀌지 않는다)
    */
   saveReportOnce(report: Report): Promise<Report>;
+  /**
+   * 분석 본문을 쓰기 시작한다고 표시한다. 이미 있거나(ready) 다른 요청이 staleMs 안에 시작했으면 false.
+   */
+  claimAnalysis(
+    villageId: string,
+    version: number,
+    now: number,
+    staleMs: number,
+  ): Promise<boolean>;
+  /** 분석 본문을 저장한다. null 이면 실패(failed)로 표시 */
+  saveAnalysis(
+    villageId: string,
+    version: number,
+    analysis: ReportAnalysis | null,
+  ): Promise<void>;
+  /** 이장님 생김새를 마을 공개 정보에 둔다 (방문자도 마을에서 본다). null 이면 지운다 */
+  setSpecialParts(villageId: string, parts: Parts | null): Promise<void>;
   /** 결제 대기 주문을 만든다 */
   createOrder(order: Order): Promise<void>;
   /**

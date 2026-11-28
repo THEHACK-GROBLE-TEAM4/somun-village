@@ -121,6 +121,32 @@ export function createFileStore(): Store {
       save(data);
       return report;
     },
+    async claimAnalysis(villageId, version, now, staleMs) {
+      const data = load();
+      const report = data.reports[reportKey(villageId, version)];
+      if (!report || report.analysisStatus === "ready") return false;
+      if (report.analysisStartedAt && now - report.analysisStartedAt < staleMs) return false;
+      report.analysisStartedAt = now;
+      report.analysisStatus = "pending";
+      save(data);
+      return true;
+    },
+    async saveAnalysis(villageId, version, analysis) {
+      const data = load();
+      const report = data.reports[reportKey(villageId, version)];
+      if (!report) return;
+      report.analysis = analysis;
+      report.analysisStatus = analysis ? "ready" : "failed";
+      report.analysisStartedAt = null;
+      save(data);
+    },
+    async setSpecialParts(villageId, parts) {
+      const data = load();
+      const village = data.villages[villageId];
+      if (!village) return;
+      village.specialParts = parts;
+      save(data);
+    },
     async createOrder(order) {
       const data = load();
       data.orders[order.id] = order;
@@ -152,7 +178,10 @@ export function createFileStore(): Store {
       if (village && decision.reportVersion === 1) {
         village.reportVersion = Math.max(village.reportVersion, 1);
       }
-      if (village && decision.reportVersion === 0) village.reportVersion = 0;
+      if (village && decision.reportVersion === 0) {
+        village.reportVersion = 0;
+        village.specialParts = null;
+      }
 
       const record: PaymentEventRecord = {
         key: event.key,
