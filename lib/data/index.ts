@@ -1,9 +1,142 @@
 /**
  * 데이터 계층. 화면은 Firestore를 직접 부르지 않고 여기 함수만 쓴다.
  *
- * 지금은 브라우저 저장소(localStorage)에 넣는 임시 구현이다. 한 브라우저 안에서만 보이므로
- * 화면 개발용이다. A가 Firestore 구현을 붙이면 아래 한 줄만 바뀌고 함수 모양은 그대로다.
- *
- * 모든 함수는 브라우저에서(클라이언트 컴포넌트의 이벤트·effect 안에서) 부른다.
+ * 모든 함수는 서버(/api/...)에 요청을 보낸다. 브라우저에서(클라이언트 컴포넌트의 이벤트·effect 안에서) 부른다.
+ * 실패하면 사용자에게 보여 줄 수 있는 메시지를 담은 Error를 던진다.
  */
-export * from "./local";
+import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import type {
+  Answers,
+  CharacterText,
+  MayorHouseState,
+  NewResident,
+  Report,
+  Resident,
+  Village,
+} from "@/lib/types";
+
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("연결이 불안정해요. 다시 시도해 주세요.");
+  }
+  const data = (await response.json().catch(() => null)) as
+    | (T & { error?: string })
+    | null;
+  if (!response.ok || !data) {
+    throw new Error(data?.error ?? "잠시 후 다시 시도해 주세요.");
+  }
+  return data;
+}
+
+const villagePath = (villageId: string) =>
+  `/api/villages/${encodeURIComponent(villageId)}`;
+
+type VillageWithResidents = { village: Village; residents: Resident[] };
+
+// getVillage 와 listResidents 를 연달아 불러도 요청은 한 번만 가도록 잠깐 기억해 둔다.
+const recent = new Map<string, { at: number; value: Promise<VillageWithResidents | null> }>();
+
+/** 마을과 주민 목록을 한 번에 가져온다. 마을이 없으면 null */
+export function getVillageWithResidents(
+  villageId: string,
+): Promise<VillageWithResidents | null> {
+  const hit = recent.get(villageId);
+  if (hit && Date.now() - hit.at < 1500) return hit.value;
+  const value = api<VillageWithResidents>(villagePath(villageId)).catch(
+    (error: Error) => {
+      recent.delete(villageId);
+      if (error.message === "마을을 찾을 수 없어요.") return null;
+      throw error;
+    },
+  );
+  recent.set(villageId, { at: Date.now(), value });
+  return value;
+}
+
+/** 마을을 만든다. ownerToken은 관리용 비밀 링크에 쓰는 값이라 주인 브라우저에만 둔다. */
+export function createVillage(
+  ownerName: string,
+): Promise<{ village: Village; ownerToken: string }> {
+  return api("/api/villages", { ownerName });
+}
+
+export async function getVillage(villageId: string): Promise<Village | null> {
+  return (await getVillageWithResidents(villageId))?.village ?? null;
+}
+
+/** 마을 주민 목록 (입주 순). 방문자에게 보여도 되는 정보만 들어 있다. */
+export async function listResidents(villageId: string): Promise<Resident[]> {
+  return (await getVillageWithResidents(villageId))?.residents ?? [];
+}
+
+/** 설문을 마친 친구의 캐릭터를 입주시킨다. */
+export async function addResident(
+  villageId: string,
+  input: NewResident,
+): Promise<Resident> {
+  const resident = await api<Resident>(`${villagePath(villageId)}/residents`, input);
+  recent.delete(villageId);
+  return resident;
+}
+
+/** 캐릭터 이름 후보·한 줄 소개·대사. (LLM 연결 전이라 지금은 고정 문구) */
+export function generateCharacterText(answers: Answers): Promise<CharacterText> {
+  return api("/api/character-text", { answers });
+}
+
+/** 이장님 집 상태 */
+export function mayorHouseState(village: Village): MayorHouseState {
+  if (village.reportVersion > 0) return "done";
+  if (village.residentCount >= MIN_RESIDENTS_FOR_REPORT) return "building";
+  return "empty";
+}
+
+/** 주인 확인. 관리용 비밀 링크의 토큰이 맞는지 본다. */
+export async function verifyOwner(
+  villageId: string,
+  ownerToken: string,
+): Promise<boolean> {
+  const { ok } = await api<{ ok: boolean }>(`${villagePath(villageId)}/owner`, {
+    action: "verify",
+    ownerToken,
+  });
+  return ok;
+}
+
+/** 잠금 해제 코드를 쓴다. 성공하면 리포트가 열린 마을을 돌려준다. */
+export async function redeemCode(
+  villageId: string,
+  ownerToken: string,
+  code: string,
+): Promise<{ ok: true; village: Village } | { ok: false; reason: string }> {
+  try {
+    const { village } = await api<{ village: Village }>(
+      `${villagePath(villageId)}/owner`,
+      { action: "redeem", ownerToken, code },
+    );
+    recent.delete(villageId);
+    return { ok: true, village };
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+}
+
+/** 최신 리포트. 주인만 볼 수 있다. 리포트 생성은 아직 만들지 않아서 항상 null이다. */
+export async function getReport(
+  villageId: string,
+  ownerToken: string,
+): Promise<Report | null> {
+  const { report } = await api<{ report: Report | null }>(
+    `${villagePath(villageId)}/owner`,
+    { action: "report", ownerToken },
+  );
+  return report;
+}
