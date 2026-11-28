@@ -12,29 +12,24 @@ import type {
   Report,
   SplitQuestion,
 } from "../types.ts";
+import { DOMAIN_OF, FREE_TEXT_QUESTIONS, ROLE } from "../survey/roles.ts";
+
+export { FREE_TEXT_QUESTIONS };
 
 /** 집계에 필요한 주민 정보 (입주 순으로 넘긴다) */
 export type ReportInput = {
   id: string;
   parts: Parts;
   answers: Answers;
-  /** 필터를 통과한 명장면 (q17). 없거나 걸리면 null */
+  /** 필터를 통과한 명장면 (q19). 없거나 걸리면 null */
   scene: string | null;
   /** 응원 한마디(q20)가 필터를 통과했는지 */
   cheerOk: boolean;
 };
 
-/** 주관식 문항. 분포·일치도 계산에서 뺀다. */
-export const FREE_TEXT_QUESTIONS: readonly QuestionId[] = ["q17", "q20"];
-
-/** 문항 번호 → 영역 (기획서: 첫인상과 이미지 6 · 성격 6 · 2026년의 나 5 · 관계와 2027 3) */
+/** 문항 → 영역 (lib/survey/roles.ts 의 DOMAIN_OF). 주관식·모르는 문항은 null */
 export function domainOf(questionId: QuestionId): Domain | null {
-  const n = Number(questionId.slice(1));
-  if (n >= 1 && n <= 6) return "image";
-  if (n >= 7 && n <= 12) return "personality";
-  if (n >= 13 && n <= 17) return "year2026";
-  if (n >= 18 && n <= 20) return "relation";
-  return null;
+  return DOMAIN_OF[questionId] ?? null;
 }
 
 const DOMAINS: Domain[] = ["image", "personality", "year2026", "relation"];
@@ -163,23 +158,23 @@ export function buildReport(
     residentCount: residents.length,
     specialCharacter: {
       parts,
-      award: modeAnswer("q16"),
-      keyword: modeAnswer("q13"),
-      genre: modeAnswer("q14"),
-      catchphrase: modeAnswer("q15"),
-      keyword2027: modeAnswer("q19"),
+      award: modeAnswer(ROLE.award),
+      keyword: modeAnswer(ROLE.keyword),
+      genre: modeAnswer(ROLE.channel),
+      catchphrase: modeAnswer(ROLE.catchphrase),
+      keyword2027: modeAnswer(ROLE.wish2027),
       domainMatch,
       overallMatch,
     },
     stats,
-    firstImpression: { before: modeAnswer("q1"), after: modeAnswer("q2") },
+    firstImpression: { before: modeAnswer(ROLE.impression), after: modeAnswer(ROLE.now) },
     splitQuestions,
     scenes: [
       ...countValues(residents.map((r) => r.scene?.trim() || undefined)),
     ].map(([text, count]) => ({ text, count })),
     cheers: residents
-      .filter((r) => r.cheerOk && r.answers.q20)
-      .map((r) => r.answers.q20),
+      .filter((r) => r.cheerOk && r.answers[ROLE.cheer])
+      .map((r) => r.answers[ROLE.cheer]),
     analysisStatus: "pending",
     analysis: null,
     analysisStartedAt: null,

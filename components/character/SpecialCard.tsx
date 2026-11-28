@@ -5,6 +5,7 @@
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
  */
 import { optionLabel } from "@/lib/survey/questions";
+import { ROLE } from "@/lib/survey/roles";
 import type { ChoiceId, Domain, QuestionId, SpecialCharacter } from "@/lib/types";
 import { Character } from "./Character";
 
@@ -20,17 +21,17 @@ const DOMAINS: { id: Domain; label: string }[] = [
 ];
 
 export function choiceLabel(q: QuestionId, id: ChoiceId) {
-  return id ? optionLabel(q, id) : "—";
+  return id ? optionLabel(q, id) : "-";
 }
 
 /**
- * 칭호: q13 올해 키워드 + q16 상 (예: "갓생 성실상").
- * "생존" + "생존상"처럼 키워드가 상 이름에 이미 들어 있으면 상만 쓴다.
+ * 칭호: Q15 올해 키워드 + Q17 너한테 어떤 사람 (예: "갓생 비타민").
+ * 키워드가 뒷말에 이미 들어 있으면 뒷말만 쓴다.
  * 리포트 분석 본문이 있으면 그 칭호(title prop)를 대신 쓴다.
  */
 export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
-  const keyword = sc.keyword ? optionLabel("q13", sc.keyword) : "";
-  const award = sc.award ? optionLabel("q16", sc.award) : "";
+  const keyword = sc.keyword ? optionLabel(ROLE.keyword, sc.keyword) : "";
+  const award = sc.award ? optionLabel(ROLE.award, sc.award) : "";
   if (keyword && award && award.includes(keyword)) return award;
   return [keyword, award].filter(Boolean).join(" ");
 }
@@ -50,7 +51,7 @@ export function SpecialCard({
   residentCount: number;
   version?: number;
   locked?: boolean;
-  /** 리포트 분석 본문의 칭호. 없으면 q13+q16 조합 */
+  /** 리포트 분석 본문의 칭호. 없으면 키워드+어떤 사람 조합 */
   title?: string | null;
 }) {
   const showLocked = locked || !special;
@@ -85,23 +86,23 @@ export function SpecialCard({
 
       {showLocked ? (
         <div className="flex flex-col items-center gap-1 text-center">
-          <p className="text-lg font-bold">친구 {residentCount}명이 완성한 당신의 캐릭터</p>
-          <p className="text-xs opacity-60">결제하면 특별 캐릭터와 리포트가 열려요</p>
+          <p className="text-lg font-bold">친구 {residentCount}명이 만든 내 캐릭터</p>
+          <p className="text-xs opacity-60">결제하면 특별 캐릭터와 리포트를 볼 수 있어요</p>
         </div>
       ) : (
         special && (
           <>
             <div className="flex flex-col items-center gap-0.5 text-center">
-              <p className="text-xs font-semibold opacity-60">친구들이 보는 진짜 {ownerName}</p>
+              <p className="text-xs font-semibold opacity-60">친구들이 본 {ownerName}</p>
               <h3 className="text-2xl font-black break-keep">{title || specialTitle(special) || "우리 마을 이장님"}</h3>
             </div>
 
             <dl className="grid w-full grid-cols-3 gap-2 text-center">
               {(
                 [
-                  ["올해의 장르", choiceLabel("q14", special.genre)],
-                  ["말버릇", choiceLabel("q15", special.catchphrase)],
-                  ["2027 키워드", choiceLabel("q19", special.keyword2027)],
+                  ["유튜브 채널", choiceLabel(ROLE.channel, special.genre)],
+                  ["말버릇", choiceLabel(ROLE.catchphrase, special.catchphrase)],
+                  ["내년엔", choiceLabel(ROLE.wish2027, special.keyword2027)],
                 ] as const
               ).map(([k, v]) => (
                 <div key={k} className="rounded-2xl bg-white/80 px-1 py-2">
@@ -139,8 +140,8 @@ export function SpecialCard({
 const LOCKED_PARTS = {
   body: "none",
   eyes: "none",
-  expression: "none",
-  weather: "none",
-  drink: "none",
+  mouth: "none",
   item: "none",
+  acc: "none",
+  icon: "none",
 };

@@ -6,28 +6,28 @@ import { SpecialStory, VillageStory } from "@/components/share/stories";
 import type { Resident, SpecialCharacter } from "@/lib/types";
 
 const SPECIAL: SpecialCharacter = {
-  parts: { body: "fox", eyes: "sparkle", expression: "grin", weather: "rainbow", drink: "strawberry_latte", item: "bulb_pin" },
-  award: "diligent",
+  parts: { body: "rabbit", eyes: "bright", mouth: "open", item: "mic", acc: "flag", icon: "popper" },
+  award: "vitamin",
   keyword: "godsaeng",
-  genre: "sitcom",
-  catchphrase: "lets_go",
+  genre: "variety",
+  catchphrase: "yare",
   keyword2027: "challenge",
   domainMatch: { image: 0.72, personality: 0.55, year2026: 0.8, relation: 0.4 },
   overallMatch: 0.64,
 };
 
-const BODIES = ["cat", "dog", "quokka", "fox", "bear", "sloth"];
-const CLOSE = ["five_min", "one_meal", "one_semester", "still"];
+const BODIES = ["cat", "dog", "rabbit", "bear", "trex", "dog"];
+const CLOSE = ["instant", "one_week", "one_semester", "never"];
 const RESIDENTS: Resident[] = BODIES.map((body, i) => ({
   id: `demo${i}`,
   villageId: "demo",
   parts: {
     body,
-    eyes: ["round", "sharp", "sparkle", "smile", "dot"][i % 5],
-    expression: ["grin", "shy", "sleepy", "calm"][i % 4],
-    weather: ["sun", "cloud", "rain", "rainbow", "swirl", "mist"][i],
-    drink: ["iced_coffee", "strawberry_latte", "energy_can", "tea_cup", "cola", "water_bottle"][i],
-    item: ["captain_hat", "bulb_pin", "hourglass", "party_hat", "beanie", "none"][i],
+    eyes: ["chic", "gentle", "smart", "bright", "quirky"][i % 5],
+    mouth: ["open", "cat", "smile", "flat", "wavy"][i % 5],
+    item: ["mirror", "donut", "dumbbell", "mic", "coffee"][i % 5],
+    acc: ["flag", "helmet", "bandage", "heartpin", "nightcap", "none"][i],
+    icon: ["popper", "heart", "bulb", "dots", "bolt", "heart"][i],
   },
   name: ["몽글이", "반짝이", "두둥이", "말랑이", "콩떡이", "꼬물이"][i],
   intro: "",

@@ -2,6 +2,7 @@ import { Button, Card, LinkButton } from "@/app/_components/ui";
 import { SpecialCard } from "@/components/character/SpecialCard";
 import { SaveSpecialStoryButton } from "@/components/share/StoryButtons";
 import { choiceText, fallbackTitle, questionText } from "@/lib/report/labels";
+import { ROLE } from "@/lib/survey/roles";
 import type { QuestionId, Report, SplitQuestion } from "@/lib/types";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -43,19 +44,19 @@ function Bar({ label, value, max, hint }: { label: string; value: number; max: n
   );
 }
 
-function splitLine(s: SplitQuestion) {
-  return s.top.map((t) => `「${choiceText(s.questionId, t.choiceId)}」 ${t.count}명`).join(" · ");
+function splitLine(s: SplitQuestion, name: string) {
+  return s.top.map((t) => `「${choiceText(s.questionId, t.choiceId, name)}」 ${t.count}명`).join(" · ");
 }
 
 /** 분석 본문이 없을 때(실패·LLM 없음) 집계만으로 보여 주는 기본 리포트 */
-function FallbackBody({ report }: { report: Report }) {
+function FallbackBody({ report, ownerName }: { report: Report; ownerName: string }) {
   const sc = report.specialCharacter;
   return (
     <>
       <Section title="첫인상과 지금">
         <p className="leading-7">
-          처음엔 「{choiceText("q1", report.firstImpression.before)}」 사람이었지만, 지금은 「
-          {choiceText("q2", report.firstImpression.after)}」 사람으로 보여요.
+          처음엔 「{choiceText(ROLE.impression, report.firstImpression.before)}」 사람이었는데, 지금 보니 「
+          {choiceText(ROLE.now, report.firstImpression.after)}」 사람이래요.
         </p>
       </Section>
       {report.splitQuestions.length > 0 && (
@@ -63,8 +64,8 @@ function FallbackBody({ report }: { report: Report }) {
           <ul className="flex flex-col gap-3 text-sm">
             {report.splitQuestions.map((s) => (
               <li key={s.questionId}>
-                <p className="font-medium">{questionText(s.questionId)}</p>
-                <p className="text-stone-600">{splitLine(s)}</p>
+                <p className="font-medium">{questionText(s.questionId, ownerName)}</p>
+                <p className="text-stone-600">{splitLine(s, ownerName)}</p>
               </li>
             ))}
           </ul>
@@ -72,14 +73,14 @@ function FallbackBody({ report }: { report: Report }) {
       )}
       <Section title="2026년이라는 시간">
         <p className="leading-7">
-          올해 키워드 「{choiceText("q13", sc.keyword)}」, 장르 「{choiceText("q14", sc.genre)}」, 말버릇 「
-          {choiceText("q15", sc.catchphrase)}」
+          올해 키워드 「{choiceText(ROLE.keyword, sc.keyword)}」, 유튜브를 한다면 「
+          {choiceText(ROLE.channel, sc.genre)}」 채널, 말버릇 「{choiceText(ROLE.catchphrase, sc.catchphrase)}」
         </p>
       </Section>
       <Section title="2027년을 위한 제언">
         <p className="leading-7">
-          친구들이 고른 2027년 키워드는 「{choiceText("q19", sc.keyword2027)}」이에요. 친구들이 본 당신이라면
-          충분히 해낼 수 있어요.
+          친구들이 가장 많이 바란 내년의 {ownerName}님은 「{choiceText(ROLE.wish2027, sc.keyword2027)}」예요.
+          친구들이 본 당신이라면 충분히 해낼 수 있어요.
         </p>
       </Section>
     </>
@@ -176,7 +177,7 @@ export function ReportView({
               </div>
             )}
           </Card>
-          <FallbackBody report={report} />
+          <FallbackBody report={report} ownerName={ownerName} />
         </>
       )}
 
@@ -217,11 +218,11 @@ export function ReportView({
             const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
             return (
               <div key={questionId} className="flex flex-col gap-2">
-                <p className="text-sm font-medium">{questionText(questionId)}</p>
+                <p className="text-sm font-medium">{questionText(questionId, ownerName)}</p>
                 {sorted.map(([choiceId, count]) => (
                   <Bar
                     key={choiceId}
-                    label={choiceText(questionId, choiceId)}
+                    label={choiceText(questionId, choiceId, ownerName)}
                     value={count}
                     max={total}
                     hint={`${count}명`}

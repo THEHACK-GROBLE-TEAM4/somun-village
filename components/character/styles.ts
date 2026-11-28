@@ -6,11 +6,5 @@ export const styles = {
   svg: "chr-svg",
   silhouette: "chr-silhouette",
   pop: "chr-pop",
-  float: "chr-float",
-  drift: "chr-drift",
-  spinSlow: "chr-spinSlow",
-  spin: "chr-spin",
-  drop: "chr-drop",
-  steam: "chr-steam",
-  blink: "chr-blink",
+  done: "chr-done",
 } as const;
