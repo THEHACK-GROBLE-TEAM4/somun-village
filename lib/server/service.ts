@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { checkoutUrl, type Order } from "@/lib/payment/groble";
 import { buildReport, type ReportInput } from "@/lib/report/aggregate";
 import type {
   Answers,
@@ -240,6 +241,45 @@ export async function getReport(
     Date.now(),
   );
   return store.saveReportOnce(report);
+}
+
+/**
+ * 결제 시작: 결제 대기 주문을 만들고, 주문 id 를 붙인 그로블 결제창 주소를 돌려준다.
+ * 결제가 끝나면 그로블 웹훅(app/api/webhooks/groble)이 이 주문으로 마을을 연다.
+ */
+export async function startCheckout(
+  villageId: string,
+  ownerToken: unknown,
+): Promise<{ url: string }> {
+  await requireOwner(villageId, ownerToken);
+  const link = process.env.GROBLE_CHECKOUT_URL?.trim();
+  if (!link) throw new AppError("결제를 준비하고 있어요. 잠시 후 다시 시도해 주세요.", 503);
+
+  const store = await getStore();
+  const village = await store.getVillage(villageId);
+  if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
+  if (village.reportVersion > 0) throw new AppError("이미 리포트를 열었어요.");
+  if (village.residentCount < MIN_RESIDENTS_FOR_REPORT) {
+    throw new AppError(`주민이 ${MIN_RESIDENTS_FOR_REPORT}명 모이면 열 수 있어요.`);
+  }
+
+  const order: Order = {
+    id: randomId(16),
+    villageId,
+    product: "basic",
+    amount: PRICE_BASIC_REPORT,
+    status: "pending",
+    merchantUid: null,
+    createdAt: Date.now(),
+    paidAt: null,
+  };
+  const url = checkoutUrl(link, order.id);
+  if (!url) {
+    console.error("[groble] GROBLE_CHECKOUT_URL 이 그로블 주소가 아니에요");
+    throw new AppError("결제를 준비하고 있어요. 잠시 후 다시 시도해 주세요.", 503);
+  }
+  await store.createOrder(order);
+  return { url };
 }
 
 /** 캐릭터 이름 후보·소개·대사. LLM 연결 전이라 고정 문구를 돌려준다. */

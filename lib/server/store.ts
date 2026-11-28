@@ -1,4 +1,10 @@
 import "server-only";
+import {
+  ORDER_ID_PATTERN,
+  type Order,
+  type PaymentEvent,
+  type PaymentEventResult,
+} from "@/lib/payment/groble";
 import type { Answers, Report, Resident, Village } from "@/lib/types";
 
 /** 주민의 비공개 정보. 마을 주인 권한을 확인한 서버 코드만 읽는다. */
@@ -37,6 +43,42 @@ export interface Store {
    * (두 요청이 동시에 만들어도 한 번 만든 리포트는 바뀌지 않는다)
    */
   saveReportOnce(report: Report): Promise<Report>;
+  /** 결제 대기 주문을 만든다 */
+  createOrder(order: Order): Promise<void>;
+  /**
+   * 그로블 웹훅 하나를 반영한다. 한 번에(트랜잭션으로) 처리한다:
+   * 같은 key 를 이미 받았으면 duplicate → 주문 찾기 → decidePaymentEvent → 기록·주문·마을 갱신
+   */
+  processPaymentEvent(
+    event: PaymentEvent,
+    payload: unknown,
+  ): Promise<PaymentEventRecord>;
+}
+
+/** 받은 웹훅 기록 (paymentEvents) */
+export type PaymentEventRecord = {
+  key: string;
+  type: string;
+  result: PaymentEventResult;
+  note: string | null;
+  orderId: string | null;
+  villageId: string | null;
+  receivedAt: number;
+};
+
+/**
+ * 주문 찾기 규칙: 결제 완료는 ref(우리 주문 id), 환불·환불 요청은 그로블 결제번호.
+ * 두 저장소 구현이 같이 쓴다.
+ */
+export function orderLookup(
+  event: PaymentEvent,
+): { by: "id"; value: string } | { by: "merchantUid"; value: string } | null {
+  if (event.type === "payment.completed") {
+    return event.ref && ORDER_ID_PATTERN.test(event.ref)
+      ? { by: "id", value: event.ref }
+      : null;
+  }
+  return event.merchantUid ? { by: "merchantUid", value: event.merchantUid } : null;
 }
 
 let cached: Promise<Store> | null = null;

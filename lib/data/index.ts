@@ -129,7 +129,7 @@ export async function redeemCode(
   }
 }
 
-/** 최신 리포트. 주인만 볼 수 있다. 리포트 생성은 아직 만들지 않아서 항상 null이다. */
+/** 최신 리포트. 주인만 볼 수 있다. 잠겨 있으면 null */
 export async function getReport(
   villageId: string,
   ownerToken: string,
@@ -139,4 +139,22 @@ export async function getReport(
     { action: "report", ownerToken },
   );
   return report;
+}
+
+/** 결제 시작: 이 마을의 주문을 만들고 그로블 결제창 주소를 받는다 (주인만) */
+export async function startCheckout(
+  villageId: string,
+  ownerToken: string,
+): Promise<string> {
+  const { url } = await api<{ url: string }>(`${villagePath(villageId)}/owner`, {
+    action: "checkout",
+    ownerToken,
+  });
+  return url;
+}
+
+/** 캐시 없이 마을을 다시 읽는다 (결제 완료를 기다릴 때) */
+export async function refreshVillage(villageId: string): Promise<Village | null> {
+  recent.delete(villageId);
+  return getVillage(villageId);
 }
