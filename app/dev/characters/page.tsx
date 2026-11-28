@@ -104,6 +104,18 @@ export default function CharacterPreviewPage() {
         )}
       </Grid>
 
+      <Grid title="동물 × 소품">
+        {BODY_IDS.flatMap((body) =>
+          [NONE, ...ITEM_IDS].map((item) => (
+            <Cell
+              key={`${body}-${item}`}
+              parts={{ ...parts, body, item }}
+              label={`${labelFor("q3", BODY_BY_ANSWER, body)} · ${item === NONE ? "없음" : labelFor("q7", ITEM_BY_ANSWER, item)}`}
+            />
+          )),
+        )}
+      </Grid>
+
       {FIELDS.filter((f) => f.key !== "eyes" && f.key !== "expression").map((f) => (
         <Grid key={f.key} title={f.title}>
           {[NONE, ...f.ids].map((id) => (
