@@ -362,7 +362,7 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
   return (
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
-        className="vl-sheet flex w-full max-w-md flex-col items-center gap-3 rounded-t-3xl bg-background px-6 pt-6 pb-8"
+        className="vl-sheet flex w-full max-w-md flex-col items-center gap-3 rounded-t-3xl bg-background px-6 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={`${resident.name} 프로필`}
