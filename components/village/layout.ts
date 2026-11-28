@@ -21,7 +21,7 @@ export const ZONE_SPOTS: Record<HouseZone, Spot[]> = {
   plaza: [pct(78, 182), pct(222, 182), pct(82, 262), pct(218, 262)],
   hill: [pct(62, 58), pct(150, 40), pct(238, 58)],
   alley: [pct(50, 330), pct(118, 352), pct(186, 352), pct(252, 330)],
-  edge: [pct(28, 128), pct(272, 128), pct(40, 410), pct(260, 410)],
+  edge: [pct(44, 128), pct(256, 128), pct(48, 410), pct(252, 410)],
 };
 
 /** 구역이 찼을 때 넘칠 순서 */

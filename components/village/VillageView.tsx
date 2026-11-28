@@ -240,7 +240,8 @@ function Walker({
   // 집 앞에서 시작해 주변을 랜덤하게 거닌다 (id로 정해져서 늘 같은 경로)
   const motion = useMemo(() => {
     const r = seeded(resident.id);
-    const d = () => `${Math.round((r() - 0.5) * 70)}px`;
+    // ±25px: 가장자리 집 주민도 지도 밖으로 나가지 않을 만큼
+    const d = () => `${Math.round((r() - 0.5) * 50)}px`;
     return {
       "--x1": d(),
       "--y1": d(),
