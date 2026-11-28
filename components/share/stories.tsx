@@ -7,6 +7,7 @@ import { choiceLabel, specialTitle } from "@/components/character/SpecialCard";
 import { MAYOR_SPOT, placeResidents, SCENE } from "@/components/village/layout";
 import { House, MayorHouse, SceneBackground } from "@/components/village/scene";
 import type { MayorHouseState, Resident, SpecialCharacter } from "@/lib/types";
+import { ROLE } from "@/lib/survey/roles";
 import { STORY, STORY_FONT } from "./exportStory";
 
 const INK = "#5A3E2B";
@@ -55,7 +56,7 @@ export function VillageStory({
   const map = { x: 90, y: 330, w: 900, h: (900 * SCENE.height) / SCENE.width };
   const at = (xPct: number, yPct: number) => ({ x: map.x + (xPct / 100) * map.w, y: map.y + (yPct / 100) * map.h });
   const { placed, emptyLots } = placeResidents(residents);
-  const charW = 116;
+  const charW = 150;
   const houseW = 140;
   const houseH = (houseW * 52) / 60;
 
@@ -133,7 +134,7 @@ export function VillageStory({
           );
         })}
 
-      <Footer line1={`${ownerName}네 마을 주민이 되어 주세요!`} site={site} />
+      <Footer line1={`${ownerName}네 마을 주민 구해요`} site={site} />
     </Frame>
   );
 }
@@ -153,16 +154,16 @@ export function SpecialStory({
   ownerName: string;
   residentCount: number;
   site: string;
-  /** 리포트 분석 본문의 칭호. 없으면 q13+q16 조합 */
+  /** 리포트 분석 본문의 칭호. 없으면 키워드+어떤 사람 조합 */
   title?: string | null;
 }) {
   const [top, bottom] = SPECIAL_BG;
   const heading = title || specialTitle(special) || "우리 마을 이장님";
   const charW = 560;
   const rows: [string, string][] = [
-    ["올해의 장르", choiceLabel("q14", special.genre)],
-    ["말버릇", choiceLabel("q15", special.catchphrase)],
-    ["2027 키워드", choiceLabel("q19", special.keyword2027)],
+    ["유튜브 채널", choiceLabel(ROLE.channel, special.genre)],
+    ["말버릇", choiceLabel(ROLE.catchphrase, special.catchphrase)],
+    ["내년엔", choiceLabel(ROLE.wish2027, special.keyword2027)],
   ];
   return (
     <Frame bg={top}>
@@ -177,7 +178,7 @@ export function SpecialStory({
 
       <g textAnchor="middle">
         <text x={540} y={210} fontSize={44} fontWeight={700} fill={INK} opacity={0.7}>
-          친구들이 보는 진짜 {ownerName}
+          친구들이 본 {ownerName}
         </text>
         <rect x={380} y={250} width={320} height={70} rx={35} fill={INK} />
         <text x={540} y={298} fontSize={36} fontWeight={800} fill="#fff">

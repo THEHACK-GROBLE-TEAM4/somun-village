@@ -3,13 +3,13 @@ import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
 import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
 
-const parts = (body: string, eyes = "round"): Parts => ({
+const parts = (body: string, eyes = "gentle"): Parts => ({
   body,
   eyes,
-  expression: "smile",
-  weather: "sunny",
-  drink: "water",
-  item: "none",
+  mouth: "smile",
+  item: "donut",
+  acc: "none",
+  icon: "heart",
 });
 
 function resident(
@@ -21,38 +21,44 @@ function resident(
     id,
     parts: parts(answers.q3 ?? "cat"),
     answers,
-    scene: answers.q17 ?? null,
+    scene: answers.q19 ?? null,
     cheerOk: true,
     ...extra,
   };
 }
 
-test("문항 번호로 영역을 나눈다", () => {
+test("문항마다 정해 둔 영역으로 나눈다 (주관식은 없음)", () => {
   assert.equal(domainOf("q1"), "image");
-  assert.equal(domainOf("q6"), "image");
-  assert.equal(domainOf("q7"), "personality");
-  assert.equal(domainOf("q12"), "personality");
-  assert.equal(domainOf("q13"), "year2026");
-  assert.equal(domainOf("q17"), "year2026");
+  assert.equal(domainOf("q4"), "image");
+  assert.equal(domainOf("q9"), "image");
+  assert.equal(domainOf("q5"), "personality");
+  assert.equal(domainOf("q10"), "personality");
+  assert.equal(domainOf("q11"), "year2026");
+  assert.equal(domainOf("q16"), "year2026");
+  assert.equal(domainOf("q2"), "relation");
   assert.equal(domainOf("q18"), "relation");
-  assert.equal(domainOf("q20"), "relation");
+  assert.equal(domainOf("q19"), null);
+  assert.equal(domainOf("q20"), null);
   assert.equal(domainOf("q21"), null);
   assert.equal(domainOf("q0"), null);
 });
 
 test("문항별 분포와 최다 응답", () => {
   const residents = [
-    resident("a", { q1: "cold", q2: "warm", q3: "cat", q9: "hold", q16: "sincere", q13: "godlife" }),
-    resident("b", { q1: "cold", q2: "funny", q3: "dog", q9: "hold", q16: "sincere", q13: "growth" }),
-    resident("c", { q1: "soft", q2: "warm", q3: "cat", q9: "face", q16: "laugh", q13: "godlife" }),
+    resident("a", { q1: "chic", q4: "warm", q3: "cat", q9: "kind", q17: "vitamin", q15: "godsaeng", q12: "mukbang" }),
+    resident("b", { q1: "chic", q4: "funny", q3: "dog", q9: "kind", q17: "vitamin", q15: "chaos", q12: "mukbang" }),
+    resident("c", { q1: "gentle", q4: "warm", q3: "cat", q9: "cool", q17: "pillar", q15: "godsaeng", q12: "variety" }),
   ];
   const report = buildReport("v1", 1, residents, 123);
 
-  assert.deepEqual(report.stats.q9, { hold: 2, face: 1 });
-  assert.deepEqual(report.stats.q1, { cold: 2, soft: 1 });
-  assert.deepEqual(report.firstImpression, { before: "cold", after: "warm" });
-  assert.equal(report.specialCharacter.award, "sincere");
-  assert.equal(report.specialCharacter.keyword, "godlife");
+  assert.deepEqual(report.stats.q9, { kind: 2, cool: 1 });
+  assert.deepEqual(report.stats.q1, { chic: 2, gentle: 1 });
+  // 첫인상(q1) → 지금 보는 모습(q4)
+  assert.deepEqual(report.firstImpression, { before: "chic", after: "warm" });
+  // 칭호: q15 키워드 + q17 너한테 어떤 사람, "장르" 칸은 q12 유튜브 채널
+  assert.equal(report.specialCharacter.award, "vitamin");
+  assert.equal(report.specialCharacter.keyword, "godsaeng");
+  assert.equal(report.specialCharacter.genre, "mukbang");
   assert.equal(report.specialCharacter.parts.body, "cat");
   assert.equal(report.residentCount, 3);
   assert.equal(report.version, 1);
@@ -63,14 +69,14 @@ test("문항별 분포와 최다 응답", () => {
 
 test("주관식은 분포에서 빠지고, 명장면은 묶어서 세고, 응원은 필터 통과한 것만 모인다", () => {
   const residents = [
-    resident("a", { q1: "cold", q17: "축제 무대", q20: "화이팅" }),
-    resident("b", { q1: "cold", q20: "나쁜 말" }, { scene: null, cheerOk: false }),
-    resident("c", { q1: "cold", q17: "엠티", q20: "늘 고마워" }),
-    resident("d", { q1: "cold", q17: " 축제 무대 " }, { cheerOk: false }),
+    resident("a", { q1: "chic", q19: "축제 무대", q20: "화이팅" }),
+    resident("b", { q1: "chic", q20: "나쁜 말" }, { scene: null, cheerOk: false }),
+    resident("c", { q1: "chic", q19: "엠티", q20: "늘 고마워" }),
+    resident("d", { q1: "chic", q19: " 축제 무대 " }, { cheerOk: false }),
   ];
   const report = buildReport("v1", 1, residents, 0);
 
-  assert.equal(report.stats.q17, undefined);
+  assert.equal(report.stats.q19, undefined);
   assert.equal(report.stats.q20, undefined);
   assert.deepEqual(report.scenes, [
     { text: "축제 무대", count: 2 },
@@ -127,7 +133,7 @@ test("의견이 갈린 문항 TOP 3: 최다 답 비율이 낮은 순, 답이 하
 });
 
 test("일치도", () => {
-  const same = { q1: "cold", q2: "warm", q7: "leader", q13: "godlife", q18: "5min" };
+  const same = { q1: "chic", q2: "instant", q7: "listen", q13: "homebody", q18: "rest" };
   const all = buildReport(
     "v1",
     1,

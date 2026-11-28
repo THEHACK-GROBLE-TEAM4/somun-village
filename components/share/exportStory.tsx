@@ -13,6 +13,46 @@ export const STORY = { width: 1080, height: 1920 } as const;
 export const STORY_FONT =
   '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Pretendard", sans-serif';
 
+const dataUrlCache = new Map<string, Promise<string>>();
+
+function toDataUrl(href: string): Promise<string> {
+  let p = dataUrlCache.get(href);
+  if (!p) {
+    p = fetch(href)
+      .then((res) => {
+        if (!res.ok) throw new Error(href);
+        return res.blob();
+      })
+      .then(
+        (blob) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          }),
+      );
+    p.catch(() => dataUrlCache.delete(href));
+    dataUrlCache.set(href, p);
+  }
+  return p;
+}
+
+/**
+ * SVG를 그림으로 그릴 때는 바깥 파일을 불러오지 못한다.
+ * 그래서 <image>(캐릭터 파츠 PNG 등)의 주소를 data URL로 바꿔 안에 넣는다.
+ */
+async function inlineImages(svg: SVGSVGElement) {
+  const images = [...svg.querySelectorAll("image")];
+  await Promise.all(
+    images.map(async (el) => {
+      const href = el.getAttribute("href");
+      if (!href || href.startsWith("data:")) return;
+      el.setAttribute("href", await toDataUrl(href));
+    }),
+  );
+}
+
 /** React SVG 요소를 PNG Blob으로 */
 export async function renderSvgToPng(element: React.ReactElement): Promise<Blob> {
   const host = document.createElement("div");
@@ -21,6 +61,7 @@ export async function renderSvgToPng(element: React.ReactElement): Promise<Blob>
   const svg = host.querySelector("svg");
   if (!svg) throw new Error("이미지를 만들지 못했어요.");
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  await inlineImages(svg);
   const markup = new XMLSerializer().serializeToString(svg);
   root.unmount();
 

@@ -9,7 +9,7 @@ import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
 import { josa } from "@/lib/survey/josa";
-import { isComplete, QUESTIONS, SECTION_LABELS } from "@/lib/survey/questions";
+import { isComplete, QUESTIONS, renderText, SECTION_LABELS } from "@/lib/survey/questions";
 import type { Answers, CharacterText, Parts, Village } from "@/lib/types";
 import "./survey.css";
 import { emptyProgress, type JoinProgress, loadProgress, saveProgress } from "./progress";
@@ -19,16 +19,16 @@ type Stage = "loading" | "missing" | "intro" | "survey" | "reveal" | "done";
 const PART_LABELS: Record<keyof Parts, string> = {
   body: "몸",
   eyes: "눈",
-  expression: "표정",
-  weather: "날씨",
-  drink: "음료",
-  item: "소품",
+  mouth: "입",
+  item: "손에 든 물건",
+  acc: "머리 소품",
+  icon: "아이콘",
 };
 
 /** LLM 함수가 없거나 실패할 때 쓰는 기본 문구 */
 const FALLBACK_TEXT: CharacterText = {
   nameCandidates: ["몽글이", "반짝이", "두둥이"],
-  intro: "알고 보면 더 매력 있는 친구",
+  intro: "같이 있으면 편한 친구",
   lines: ["안녕!", "오늘 뭐 해?", "가자!"],
 };
 
@@ -72,25 +72,25 @@ export function JoinFlow({ villageId }: { villageId: string }) {
   if (stage === "intro") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-        <Character parts={answersToParts({})} size={150} silhouette />
+        <Character parts={answersToParts({})} size={160} />
         <div className="flex flex-col gap-2">
           <p className="text-sm text-amber-700">{owner}네 마을 주민 모집 중</p>
           <h1 className="text-2xl leading-snug font-bold">
             {owner}
-            {josa(owner, "을", "를")} 어떻게
+            {josa(owner, "은", "는")}
             <br />
-            생각하나요?
+            어떤 사람 같아요?
           </h1>
           <p className="text-sm opacity-70">
-            20개 질문에 답하면 내 답으로 만든 캐릭터가
+            질문 20개에 답하면 그 답대로 캐릭터가 만들어져서
             <br />
-            {owner}네 마을에 입주해요. 2~3분이면 끝나요.
+            {owner}네 마을에 살게 돼요. 2~3분 걸려요.
           </p>
         </div>
         <button className="btn-primary w-full" onClick={() => setStage("survey")}>
           시작하기
         </button>
-        <p className="text-xs opacity-50">응답 내용은 마을 주인만 볼 수 있어요.</p>
+        <p className="text-xs opacity-50">누가 뭐라고 답했는지는 {owner}만 볼 수 있어요.</p>
       </main>
     );
   }
@@ -98,6 +98,7 @@ export function JoinFlow({ villageId }: { villageId: string }) {
   if (stage === "survey") {
     return (
       <Survey
+        owner={owner}
         progress={progress}
         onChange={update}
         onFinish={() => setStage("reveal")}
@@ -136,8 +137,8 @@ export function JoinFlow({ villageId }: { villageId: string }) {
 function Missing() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-lg font-bold">마을을 찾을 수 없어요</p>
-      <p className="text-sm opacity-70">링크가 맞는지 다시 확인해 주세요.</p>
+      <p className="text-lg font-bold">없는 마을이에요</p>
+      <p className="text-sm opacity-70">링크를 한 번 더 확인해 주세요.</p>
       <Link href="/" className="btn-secondary">
         내 마을 만들기
       </Link>
@@ -148,10 +149,12 @@ function Missing() {
 /* ───────────────────────── 설문 ───────────────────────── */
 
 function Survey({
+  owner,
   progress,
   onChange,
   onFinish,
 }: {
+  owner: string;
   progress: JoinProgress;
   onChange: (p: JoinProgress) => void;
   onFinish: () => void;
@@ -198,7 +201,7 @@ function Survey({
 
   return (
     <main className="flex flex-1 flex-col">
-      {/* 위쪽: 진행도 실루엣 */}
+      {/* 위쪽: 답할 때마다 파츠가 붙는 캐릭터 */}
       <div className="sticky top-0 z-10 flex flex-col items-center gap-2 bg-background/95 px-5 pt-4 pb-3 backdrop-blur">
         <div className="flex w-full items-center gap-3">
           <button
@@ -220,7 +223,7 @@ function Survey({
           </span>
         </div>
         <div className="relative">
-          <Character parts={parts} size={128} silhouette animateParts />
+          <Character parts={parts} size={140} animateParts />
           {toast && (
             <span className="absolute top-1/2 left-full ml-1 animate-[toast_1.4s_ease-out] rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white">
               {toast}
@@ -235,7 +238,7 @@ function Survey({
           <span className="text-xs font-semibold text-amber-700">
             Q{index + 1} · {SECTION_LABELS[q.section]}
           </span>
-          <h2 className="text-xl leading-snug font-bold">{q.text}</h2>
+          <h2 className="text-xl leading-snug font-bold break-keep">{renderText(q.template, owner)}</h2>
         </div>
 
         {q.kind === "choice" ? (
@@ -252,7 +255,7 @@ function Survey({
                       : "border-black/5 bg-white"
                   }`}
                 >
-                  {o.label}
+                  {renderText(o.template, owner)}
                 </button>
               );
             })}
@@ -309,7 +312,7 @@ function TextAnswer({
           {length}/{maxLength}
         </span>
       </div>
-      <p className="text-xs opacity-50">욕설이나 비방은 걸러져서 저장되지 않아요. 비워 두고 넘어가도 돼요.</p>
+      <p className="text-xs opacity-50">욕이나 비방은 저장되지 않아요. 안 써도 괜찮아요.</p>
       <button type="submit" className="btn-primary">
         {label}
       </button>
@@ -333,19 +336,12 @@ function Reveal({
   onJoined: (residentId: string) => void;
 }) {
   const parts = answersToParts(answers);
-  const [revealed, setRevealed] = useState(false);
   const [text, setText] = useState<CharacterText | null>(null);
   const [name, setName] = useState("");
   const [anonymous, setAnonymous] = useState(true);
   const [nickname, setNickname] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // 실루엣 → 색 입히기 연출
-  useEffect(() => {
-    const t = setTimeout(() => setRevealed(true), 500);
-    return () => clearTimeout(t);
-  }, []);
 
   // 이름 후보·소개·대사 (실패하면 기본 문구)
   useEffect(() => {
@@ -381,7 +377,7 @@ function Reveal({
       });
       onJoined(resident.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "입주에 실패했어요. 다시 시도해 주세요.");
+      setError(e instanceof Error ? e.message : "보내지 못했어요. 한 번 더 눌러 주세요.");
       setSending(false);
     }
   };
@@ -389,22 +385,19 @@ function Reveal({
   return (
     <main className="flex flex-1 flex-col items-center gap-5 px-5 pt-6 pb-10">
       <div className="flex flex-col items-center gap-1 text-center">
-        <p className={`text-sm font-semibold text-amber-700 transition-opacity duration-700 ${revealed ? "opacity-100" : "opacity-0"}`}>
-          짜잔! 내가 본 {owner}
-        </p>
-        <h1 className="text-xl font-bold">{revealed ? "캐릭터가 완성됐어요" : "캐릭터 완성 중…"}</h1>
+        <p className="text-sm font-semibold text-amber-700">내가 본 {owner}</p>
+        <h1 className="text-xl font-bold">완성! 이렇게 생겼어요</h1>
       </div>
 
-      <div className={revealed ? "animate-[bounce-in_600ms_ease-out]" : ""}>
-        <Character parts={parts} size={190} silhouette={!revealed} />
-      </div>
+      {/* 마지막 답을 내면 통통 튀면서 완성을 알린다 */}
+      <Character parts={parts} size={210} bounce />
 
       {text && (
         <p className="rounded-2xl bg-white px-4 py-2 text-center text-sm">“{text.intro}”</p>
       )}
 
       <section className="flex w-full flex-col gap-2">
-        <h2 className="text-sm font-bold">이름을 지어 주세요</h2>
+        <h2 className="text-sm font-bold">이름</h2>
         <div className="flex flex-wrap gap-2">
           {(text?.nameCandidates ?? []).map((c) => (
             <button
@@ -421,7 +414,7 @@ function Reveal({
         <input
           value={name}
           onChange={(e) => setName([...e.target.value].slice(0, NAME_MAX).join(""))}
-          placeholder="직접 지어도 돼요"
+          placeholder="직접 써도 돼요"
           className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-amber-500"
         />
       </section>
@@ -430,8 +423,8 @@ function Reveal({
         <h2 className="text-sm font-bold">보낸 사람</h2>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { value: true, label: "익명으로" },
-            { value: false, label: "내 이름 공개" },
+            { value: true, label: "익명" },
+            { value: false, label: "닉네임 공개" },
           ].map((o) => (
             <button
               key={o.label}
@@ -454,7 +447,7 @@ function Reveal({
           />
         )}
         <p className="text-xs opacity-50">
-          {anonymous ? "마을에는 보낸 사람이 표시되지 않아요." : "프로필 카드에 닉네임이 함께 보여요."}
+          {anonymous ? "누가 보냈는지 안 보여요." : "프로필 카드에 닉네임이 나와요."}
         </p>
       </section>
 
@@ -462,10 +455,10 @@ function Reveal({
 
       <div className="flex w-full flex-col gap-2">
         <button className="btn-primary" disabled={!canSend} onClick={send}>
-          {sending ? "입주 중…" : `${owner}네 마을에 입주시키기`}
+          {sending ? "보내는 중…" : `${owner}네 마을로 보내기`}
         </button>
         <button className="py-2 text-sm opacity-60" onClick={onBack}>
-          답 고치러 가기
+          답 고치기
         </button>
       </div>
     </main>
@@ -491,7 +484,7 @@ function Done({
         <Character parts={parts} size={160} />
       </div>
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">입주 완료!</h1>
+        <h1 className="text-xl font-bold">보냈어요</h1>
         <p className="text-sm opacity-70">
           내 캐릭터가 {owner}네 마을에 들어갔어요.
         </p>
@@ -501,12 +494,12 @@ function Done({
           href={residentId ? `/v/${villageId}?welcome=${residentId}` : `/v/${villageId}`}
           className="btn-secondary"
         >
-          {owner}네 마을 구경하기
+          마을 보러 가기
         </Link>
       </div>
       <div className="mt-4 flex w-full flex-col gap-2 rounded-3xl bg-white p-5">
-        <p className="text-sm font-bold">친구들은 나를 어떻게 볼까?</p>
-        <p className="text-xs opacity-60">내 마을을 만들고 친구들에게 링크를 보내 보세요.</p>
+        <p className="text-sm font-bold">내 마을도 만들어 볼래요?</p>
+        <p className="text-xs opacity-60">링크를 보내면 친구들이 내 캐릭터를 만들어 줘요.</p>
         <Link href="/" className="btn-primary">
           나도 마을 만들기
         </Link>
