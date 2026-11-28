@@ -1,0 +1,117 @@
+"use client";
+
+import { CopyField } from "@/app/_components/CopyField";
+import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
+import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import { joinPath, ownerPath } from "@/lib/owner";
+import { useOwnerVillage } from "@/lib/useOwnerVillage";
+
+export function OwnerHome({ villageId }: { villageId: string }) {
+  const { state } = useOwnerVillage(villageId);
+
+  if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
+  if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
+  if (state.status === "notfound") {
+    return (
+      <CenterMessage action={<LinkButton href="/">내 마을 만들기</LinkButton>}>
+        마을을 찾을 수 없어요.
+      </CenterMessage>
+    );
+  }
+
+  const { village, ownerToken } = state;
+  if (!ownerToken) {
+    return (
+      <CenterMessage
+        action={
+          <LinkButton href={`/v/${village.id}`} variant="secondary">
+            마을 구경하기
+          </LinkButton>
+        }
+      >
+        마을 주인만 볼 수 있는 화면이에요.
+        <br />
+        주인이라면 마을을 만들 때 저장한 관리 링크로 들어와 주세요.
+      </CenterMessage>
+    );
+  }
+
+  const count = village.residentCount;
+  const remaining = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
+  const unlocked = village.reportVersion > 0;
+
+  return (
+    <main className="flex flex-1 flex-col gap-4 p-6">
+      <header className="pt-4">
+        <p className="text-sm font-semibold text-emerald-700">마을 관리</p>
+        <h1 className="text-2xl font-bold">{village.ownerName}네 마을</h1>
+      </header>
+
+      <Card>
+        <p className="text-sm text-stone-600">입주한 주민</p>
+        <p className="mt-1 text-3xl font-bold">
+          {count}
+          <span className="text-base font-medium text-stone-500">명</span>
+        </p>
+        <div
+          className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={MIN_RESIDENTS_FOR_REPORT}
+          aria-valuenow={Math.min(count, MIN_RESIDENTS_FOR_REPORT)}
+        >
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all"
+            style={{
+              width: `${Math.min(100, (count / MIN_RESIDENTS_FOR_REPORT) * 100)}%`,
+            }}
+          />
+        </div>
+        <p className="mt-2 text-sm text-stone-600">
+          {unlocked
+            ? "이장님이 마을에 살고 있어요."
+            : remaining > 0
+              ? `${remaining}명만 더 모이면 이장님 집 공사를 시작해요.`
+              : "이장님 집이 공사 중이에요. 리포트를 열면 완공돼요."}
+        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          <LinkButton href={`/v/${village.id}`} variant="secondary">
+            마을 구경하기
+          </LinkButton>
+          <LinkButton
+            href={`/v/${village.id}/report`}
+            variant={remaining > 0 ? "secondary" : "primary"}
+          >
+            {unlocked ? "리포트 보기" : "리포트 확인하기"}
+          </LinkButton>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">주민 모집 링크</h2>
+        <p className="mt-1 mb-3 text-sm text-stone-600">
+          카톡, 인스타 스토리, 에타에 올려 보세요. 친구가 설문을 마치면 캐릭터가
+          입주해요.
+        </p>
+        <CopyField
+          path={joinPath(village.id)}
+          copyLabel="링크 복사"
+          shareText={`${village.ownerName}네 마을 주민 모집 중! 나를 캐릭터로 그려 줘`}
+        />
+      </Card>
+
+      <Card>
+        <h2 className="font-semibold">관리 링크</h2>
+        <p className="mt-1 mb-3 text-sm text-stone-600">
+          로그인이 없어서 이 링크가 마을 열쇠예요. 다른 기기에서 관리하려면 이
+          링크로 들어오면 돼요. 나만 볼 수 있는 곳에 저장하고 남에게 보내지
+          마세요.
+        </p>
+        <CopyField
+          path={ownerPath(village.id, ownerToken)}
+          copyLabel="관리 링크 복사"
+        />
+      </Card>
+    </main>
+  );
+}
