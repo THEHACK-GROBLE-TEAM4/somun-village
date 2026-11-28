@@ -9,6 +9,7 @@ npm install
 npm run dev     # http://localhost:3000
 npm run lint
 npm run build
+npm test        # 리포트 집계 테스트
 ```
 
 ## 담당
@@ -27,6 +28,13 @@ npm run build
 | `app/v/[villageId]/join/` | 설문 → 캐릭터 공개 → 캐릭터 보내기 | B |
 | `app/v/[villageId]/report/` | 리포트 잠금 화면, 리포트 | A |
 | `app/v/[villageId]/unlock/` | 그로블 결제 링크, 코드 입력 | A |
+| `app/v/[villageId]/owner/` | 마을 관리 (관리용 비밀 링크로 들어오는 곳) | A |
+| `app/api/` | 서버 API | A |
+| `app/_components/` | 공용 버튼·카드 등 | A (B도 가져다 써도 됨) |
+| `lib/report/` | 리포트 집계(순수 함수·테스트), id→문구 변환 | A |
+| `lib/server/` | 서버 전용: 저장소(Firestore / 로컬 파일), 검증, 필터 | A |
+| `lib/owner.ts`, `lib/useOwnerVillage.ts` | 관리용 토큰 보관, 주인 확인 | A |
+| `firestore.rules` | 브라우저의 Firestore 직접 접근 전부 거절 | A |
 | `lib/types.ts` | 공용 타입 | 공용 (바꾸면 상대에게 알림) |
 | `lib/constants.ts` | 최소 주민 수, 가격 | A |
 | `lib/data/` | 데이터 계층 | A |
@@ -43,19 +51,26 @@ npm run build
 
 ## 데이터 계층 (`@/lib/data`)
 
-지금은 브라우저 저장소(localStorage)를 쓰는 임시 구현이다. 같은 브라우저 안에서만 데이터가 보인다. Firestore 구현으로 바뀌어도 함수 모양은 그대로다.
+함수는 서버 API(`/api/...`)를 부르고, 서버가 저장소를 읽고 쓴다. 브라우저는 Firestore에 직접 접근하지 않는다.
+
+- `FIREBASE_SERVICE_ACCOUNT_JSON`이 있으면 Firestore에 저장한다.
+- 없으면 로컬 개발용으로 `.data/store.json` 파일에 저장한다 (저장소에 올라가지 않음). `.env.local` 없이 `npm run dev`만 해도 여러 브라우저·기기에서 같은 마을을 볼 수 있다. 배포 환경에서는 키가 없으면 오류를 낸다.
+- 실패하면 사용자에게 보여 줄 수 있는 메시지를 담은 `Error`를 던진다.
+
+마을 주인은 로그인 대신 관리용 비밀 링크(`/v/{id}/owner#k={토큰}`)로 확인한다. 토큰은 주인 브라우저에 저장되고, 서버에는 해시만 남는다.
 
 | 함수 | 하는 일 |
 |---|---|
 | `createVillage(ownerName)` | 마을 생성, `{ village, ownerToken }` 반환 |
-| `getVillage(villageId)` | 마을 조회 |
+| `getVillage(villageId)` | 마을 조회. 없으면 `null` |
+| `getVillageWithResidents(villageId)` | 마을과 주민 목록을 한 번에 (요청 1번) |
 | `listResidents(villageId)` | 주민 목록 (입주 순) |
-| `addResident(villageId, input)` | 캐릭터 입주 |
+| `addResident(villageId, input)` | 캐릭터 입주. 이름·닉네임에 욕설이 있으면 거절, 명장면(q17)은 걸리면 숨김 |
 | `generateCharacterText(answers)` | 이름 후보 3개, 한 줄 소개, 대사 (지금은 고정 문구) |
 | `mayorHouseState(village)` | 이장님 집 상태 `empty` / `building` / `done` |
 | `verifyOwner(villageId, ownerToken)` | 주인 확인 |
-| `redeemCode(villageId, ownerToken, code)` | 잠금 해제 (임시 코드 `TEST`) |
-| `getReport(villageId, ownerToken)` | 최신 리포트 (아직 항상 `null`) |
+| `redeemCode(villageId, ownerToken, code)` | 잠금 해제. 로컬 파일 저장소에서는 `TEST`, Firestore에서는 `unlocks` 컬렉션의 1회용 코드 |
+| `getReport(villageId, ownerToken)` | 최신 리포트. 잠겨 있으면 `null`. 해제 뒤 처음 열 때 그 시점 응답으로 만들어 저장하고, 이후엔 저장된 것을 돌려준다 |
 
 모두 브라우저에서 불러야 한다 (클라이언트 컴포넌트의 이벤트나 effect 안).
 
