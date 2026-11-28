@@ -166,7 +166,7 @@ export function VillageView({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col">
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
-          <p className="text-xs font-semibold text-amber-700">친구가 그린 나의 마을</p>
+          <p className="text-xs font-semibold text-amber-700">프렌빌 FRIENDVILL</p>
           <h1 className="text-xl font-bold">{village.ownerName}네 마을</h1>
         </div>
         <span className="rounded-full bg-white px-3 py-1 text-sm font-bold">주민 {count}명</span>
