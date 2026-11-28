@@ -1,3 +1,5 @@
+/* Pretendard: 굵기가 100~900까지 단계별로 나오는 한글 글꼴 (쓰는 글자만 받아서 가볍다) */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
 @import "tailwindcss";
 
 :root {
@@ -13,7 +15,9 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* 기본 글씨를 한 단계 굵게 (400 → 500). 굵기를 따로 정한 글씨는 그 값을 따른다 */
+  font-weight: 500;
   font-family:
-    "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Malgun Gothic", system-ui, sans-serif;
 }
