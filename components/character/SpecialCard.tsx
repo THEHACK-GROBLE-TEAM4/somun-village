@@ -4,21 +4,21 @@
  *   <SpecialCard special={report.specialCharacter} ownerName="세은" residentCount={7} version={1} />
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
  */
+import { choiceText, questionText } from "@/lib/report/labels";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE } from "@/lib/survey/roles";
-import type { ChoiceId, Domain, QuestionId, SpecialCharacter } from "@/lib/types";
+import type {
+  ChoiceId,
+  ConsensusQuestion,
+  MysteryQuestion,
+  QuestionId,
+  SpecialCharacter,
+} from "@/lib/types";
 import { Character } from "./Character";
 
 /** 카드 테두리·배지 색 (등급 없이 한 가지) */
 const CARD_FRAME = "from-amber-100 to-orange-200";
 const CARD_BADGE = "bg-amber-500";
-
-const DOMAINS: { id: Domain; label: string }[] = [
-  { id: "image", label: "첫인상과 이미지" },
-  { id: "personality", label: "성격" },
-  { id: "year2026", label: "2026년의 나" },
-  { id: "relation", label: "관계" },
-];
 
 export function choiceLabel(q: QuestionId, id: ChoiceId) {
   return id ? optionLabel(q, id) : "-";
@@ -36,7 +36,48 @@ export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
   return [keyword, award].filter(Boolean).join(" ");
 }
 
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+/** 모두가 인정한 나: 문항, 최다 답, "8명 중 6명" 막대. 전원이 같은 답이면 만장일치 배지 */
+function ConsensusRow({ q, ownerName }: { q: ConsensusQuestion; ownerName: string }) {
+  const unanimous = q.count === q.answered;
+  return (
+    <section className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold opacity-60">모두가 인정한 나</p>
+        {unanimous && (
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CARD_BADGE}`}>
+            만장일치
+          </span>
+        )}
+      </div>
+      <p className="text-xs leading-snug break-keep opacity-70">{questionText(q.questionId, ownerName)}</p>
+      <p className="text-sm leading-snug font-bold break-keep">{choiceText(q.questionId, q.choiceId, ownerName)}</p>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/10">
+          <span
+            className="block h-full rounded-full bg-amber-500"
+            style={{ width: `${Math.round((q.count / q.answered) * 100)}%` }}
+          />
+        </span>
+        <span className="shrink-0 tabular-nums">
+          {q.answered}명 중 {q.count}명
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** 알쏭달쏭한 나: 문항과 상위 답들 "강아지 3 · 고양이 3 · 곰 2" */
+function MysteryRow({ q, ownerName }: { q: MysteryQuestion; ownerName: string }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <p className="text-[11px] font-bold opacity-60">알쏭달쏭한 나</p>
+      <p className="text-xs leading-snug break-keep opacity-70">{questionText(q.questionId, ownerName)}</p>
+      <p className="text-sm leading-snug font-bold break-keep">
+        {q.top.map((t) => `${choiceText(q.questionId, t.choiceId, ownerName)} ${t.count}`).join(" · ")}
+      </p>
+    </section>
+  );
+}
 
 export function SpecialCard({
   special,
@@ -64,9 +105,10 @@ export function SpecialCard({
     >
       <div className="flex w-full items-center justify-between text-xs font-bold">
         <span className="rounded-full bg-white/80 px-2.5 py-1">특별 캐릭터 v{version}</span>
-        {!showLocked && special && (
+        {/* 찰떡 문항 수. 0이거나 예전 리포트(값 없음)면 숨긴다 */}
+        {!showLocked && special && (special.agreedCount ?? 0) > 0 && (
           <span className={`rounded-full px-2.5 py-1 text-white ${CARD_BADGE}`}>
-            일치도 {pct(special.overallMatch)}
+            찰떡 {special.agreedCount}문항
           </span>
         )}
       </div>
@@ -112,21 +154,17 @@ export function SpecialCard({
               ))}
             </dl>
 
-            <div className="flex w-full flex-col gap-1.5 rounded-2xl bg-white/80 p-3">
-              <p className="text-[11px] font-bold opacity-60">영역별 일치도</p>
-              {DOMAINS.map((d) => (
-                <div key={d.id} className="flex items-center gap-2 text-xs">
-                  <span className="w-24 shrink-0">{d.label}</span>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/10">
-                    <span
-                      className="block h-full rounded-full bg-amber-500"
-                      style={{ width: pct(special.domainMatch[d.id] ?? 0) }}
-                    />
-                  </span>
-                  <span className="w-9 text-right tabular-nums">{pct(special.domainMatch[d.id] ?? 0)}</span>
-                </div>
-              ))}
-            </div>
+            {/* 모두가 인정한 나 / 알쏭달쏭한 나. 없는 칸은 숨기고, 둘 다 없으면 박스째 숨긴다 (예전 리포트는 값이 없다) */}
+            {(special.consensus || special.mystery) && (
+              <div className="flex w-full flex-col gap-3 rounded-2xl bg-white/80 p-3 text-left">
+                {special.consensus && <ConsensusRow q={special.consensus} ownerName={ownerName} />}
+                {special.mystery && (
+                  <div className={special.consensus ? "border-t border-black/10 pt-3" : undefined}>
+                    <MysteryRow q={special.mystery} ownerName={ownerName} />
+                  </div>
+                )}
+              </div>
+            )}
 
             <p className="text-xs font-bold opacity-70">친구 {residentCount}명이 만든 {ownerName}</p>
           </>

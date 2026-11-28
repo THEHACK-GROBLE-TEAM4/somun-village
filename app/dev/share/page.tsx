@@ -14,6 +14,17 @@ const SPECIAL: SpecialCharacter = {
   keyword2027: "challenge",
   domainMatch: { image: 0.72, personality: 0.55, year2026: 0.8, relation: 0.4 },
   overallMatch: 0.64,
+  consensus: { questionId: "q8", choiceId: "close_only", count: 6, answered: 7 },
+  mystery: {
+    questionId: "q3",
+    top: [
+      { choiceId: "dog", count: 3 },
+      { choiceId: "cat", count: 3 },
+      { choiceId: "bear", count: 1 },
+    ],
+    answered: 7,
+  },
+  agreedCount: 7,
 };
 
 const BODIES = ["cat", "dog", "rabbit", "bear", "trex", "dog"];

@@ -180,10 +180,15 @@ export function SpecialStory({
         <text x={540} y={210} fontSize={44} fontWeight={700} fill={INK} opacity={0.7}>
           친구들이 본 {ownerName}
         </text>
-        <rect x={380} y={250} width={320} height={70} rx={35} fill={INK} />
-        <text x={540} y={298} fontSize={36} fontWeight={800} fill="#fff">
-          일치도 {Math.round(special.overallMatch * 100)}%
-        </text>
+        {/* 찰떡 문항 수. 0이거나 예전 리포트(값 없음)면 알약 칸째 숨긴다 */}
+        {(special.agreedCount ?? 0) > 0 && (
+          <>
+            <rect x={380} y={250} width={320} height={70} rx={35} fill={INK} />
+            <text x={540} y={298} fontSize={36} fontWeight={800} fill="#fff">
+              찰떡 {special.agreedCount}문항
+            </text>
+          </>
+        )}
       </g>
 
       <g transform={`translate(${540 - charW / 2} 340)`}>

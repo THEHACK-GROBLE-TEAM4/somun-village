@@ -108,10 +108,38 @@ export type SpecialCharacter = {
   catchphrase: ChoiceId;
   /** q18 내년에 바라는 삶 */
   keyword2027: ChoiceId;
-  /** 영역별 일치도 0~1 */
+  /** 영역별 일치도 0~1 (LLM 분석 입력용. 카드에는 보여 주지 않는다) */
   domainMatch: Record<Domain, number>;
-  /** 전체 일치도 0~1 */
+  /** 전체 일치도 0~1 (LLM 분석 입력용. 카드에는 보여 주지 않는다) */
   overallMatch: number;
+  /**
+   * 카드 "모두가 인정한 나": 친구들 답이 가장 많이 모인 문항. 없으면 null.
+   * 이 필드가 생기기 전에 저장된 리포트에는 없다(undefined) — 화면은 null과 같게 다룬다.
+   */
+  consensus?: ConsensusQuestion | null;
+  /** 카드 "알쏭달쏭한 나": 친구들 답이 가장 팽팽하게 갈린 문항. 없으면 null (예전 리포트는 undefined) */
+  mystery?: MysteryQuestion | null;
+  /** 카드 "찰떡 N문항": 친구 절반 넘게 같은 답을 고른 객관식 문항 수 (예전 리포트는 undefined) */
+  agreedCount?: number;
+};
+
+/** 모두가 인정한 나 */
+export type ConsensusQuestion = {
+  questionId: QuestionId;
+  choiceId: string;
+  /** 최다 답을 고른 친구 수 */
+  count: number;
+  /** 이 문항에 답한 친구 수 */
+  answered: number;
+};
+
+/** 알쏭달쏭한 나 */
+export type MysteryQuestion = {
+  questionId: QuestionId;
+  /** 많이 나온 순서(같은 수면 먼저 나온 순서), 최대 3개 */
+  top: { choiceId: string; count: number }[];
+  /** 이 문항에 답한 친구 수 */
+  answered: number;
 };
 
 /** 의견이 갈린 문항 */

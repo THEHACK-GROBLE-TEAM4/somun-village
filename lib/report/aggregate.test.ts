@@ -172,3 +172,113 @@ test("주민이 없으면 빈 리포트", () => {
   assert.equal(report.specialCharacter.overallMatch, 0);
   assert.deepEqual(report.firstImpression, { before: null, after: null });
 });
+
+// ── 특별 캐릭터 카드: 모두가 인정한 나 / 알쏭달쏭한 나 / 찰떡 N문항 ──
+
+/** 문항별 답 열로 주민을 만든다. 예: { q1: ["a", "a", "b"] } → 주민 3명. 빈 칸(undefined)은 그 주민이 답하지 않은 것 */
+function residentsFrom(columns: Record<string, (string | undefined)[]>): ReportInput[] {
+  const n = Math.max(0, ...Object.values(columns).map((c) => c.length));
+  return Array.from({ length: n }, (_, i) =>
+    resident(
+      `r${i}`,
+      Object.fromEntries(
+        Object.entries(columns)
+          .filter(([, c]) => c[i])
+          .map(([q, c]) => [q, c[i] as string]),
+      ) as Answers,
+    ),
+  );
+}
+
+const card = (columns: Record<string, (string | undefined)[]>) =>
+  buildReport("v1", 1, residentsFrom(columns), 0).specialCharacter;
+
+test("카드에 이미 나오는 문항(q12·q14·q15·q17·q18)은 만장일치여도 모두가 인정한 나로 뽑지 않는다", () => {
+  const sc = card({
+    q12: ["mukbang", "mukbang", "mukbang"],
+    q14: ["x", "x", "x"],
+    q15: ["godsaeng", "godsaeng", "godsaeng"],
+    q17: ["vitamin", "vitamin", "vitamin"],
+    q18: ["y", "y", "y"],
+    q9: ["kind", "kind", "cool"],
+  });
+  assert.deepEqual(sc.consensus, { questionId: "q9", choiceId: "kind", count: 2, answered: 3 });
+  // 찰떡은 카드에 나오는 문항도 센다: q12·q14·q15·q17·q18(전원) + q9(3명 중 2명)
+  assert.equal(sc.agreedCount, 6);
+});
+
+test("1등이 동점인 문항은 모두가 인정한 나 후보에서 빠진다", () => {
+  const sc = card({
+    q1: ["a", "a", "a", "b", "b", "b"], // 3:3 동점 (50%)
+    q4: ["c", "c", "c", "d", "d", "e"], // 3:2:1 (50%)
+  });
+  assert.equal(sc.consensus?.questionId, "q4");
+  assert.equal(sc.consensus?.choiceId, "c");
+});
+
+test("가장 높은 비율도 0.4 미만이면 모두가 인정한 나는 없다", () => {
+  const sc = card({ q1: ["a", "a", "b", "c", "d", "e"] }); // 6명 중 2명 (0.33)
+  assert.equal(sc.consensus, null);
+});
+
+test("비율이 같으면 답한 친구가 많은 문항, 그다음 문항 번호가 앞선 문항", () => {
+  const sc = card({
+    // 둘 다 0.6: q6은 5명 중 3명, q9는 10명 중 6명 → 답한 친구가 많은 q9 (문항 번호는 뒤)
+    q6: ["a", "a", "a", "b", "b", undefined, undefined, undefined, undefined, undefined],
+    q9: ["a", "a", "a", "a", "a", "a", "b", "b", "c", "c"],
+  });
+  assert.equal(sc.consensus?.questionId, "q9");
+  const same = card({
+    q6: ["a", "a", "a", "b", "b", "b", "a"], // 7명 중 4명
+    q9: ["a", "a", "a", "a", "b", "b", "b"], // 7명 중 4명
+  });
+  assert.equal(same.consensus?.questionId, "q6");
+});
+
+test("알쏭달쏭한 나는 1·2등 표 차이가 가장 작은 문항 (2·2·2·1·1보다 3·3·1·1)", () => {
+  const sc = card({
+    q5: ["a", "a", "b", "b", "c", "c", "d", "e"], // 2·2·2·1·1 (차이 0, 합 4)
+    q6: ["a", "a", "a", "b", "b", "b", "c", "d"], // 3·3·1·1 (차이 0, 합 6)
+    q7: ["a", "a", "a", "a", "b", "b", "b", "c"], // 4·3·1 (차이 1) → 모두가 인정한 나
+  });
+  assert.equal(sc.consensus?.questionId, "q7");
+  assert.deepEqual(sc.mystery, {
+    questionId: "q6",
+    top: [
+      { choiceId: "a", count: 3 },
+      { choiceId: "b", count: 3 },
+      { choiceId: "c", count: 1 },
+    ],
+    answered: 8,
+  });
+});
+
+test("모두가 인정한 나로 뽑힌 문항은 알쏭달쏭한 나로 다시 뽑지 않는다", () => {
+  const sc = card({
+    q1: ["a", "a", "a", "b", "b"], // 3:2 (0.6, 차이 1) → 모두가 인정한 나
+    q3: ["cat", "cat", "cat", "dog", "bear"], // 3:1:1 (0.6, 차이 2)
+  });
+  assert.equal(sc.consensus?.questionId, "q1");
+  assert.equal(sc.mystery?.questionId, "q3");
+});
+
+test("거의 다 같은 답이면 알쏭달쏭한 나는 없다", () => {
+  const sc = card({ q1: ["a", "a", "a", "a", "b"], q4: ["c", "c", "c", "c", "c"] });
+  assert.equal(sc.mystery, null);
+});
+
+test("찰떡 문항: 절반을 넘는 문항만 센다, 답한 친구가 1명뿐인 문항은 세지 않는다", () => {
+  const sc = card({
+    q1: ["a", "a", "a", "a", "a", "b", "b", "b"], // 5:3 → 셈
+    q3: ["cat", "cat", "cat", "cat", "dog", "dog", "dog", "dog"], // 4:4 → 안 셈
+    q4: ["warm"], // 1명만 답함 → 안 셈
+  });
+  assert.equal(sc.agreedCount, 1);
+});
+
+test("응답이 없으면 카드 칸은 모두 비어 있다", () => {
+  const sc = buildReport("v1", 1, [], 0).specialCharacter;
+  assert.equal(sc.consensus, null);
+  assert.equal(sc.mystery, null);
+  assert.equal(sc.agreedCount, 0);
+});
