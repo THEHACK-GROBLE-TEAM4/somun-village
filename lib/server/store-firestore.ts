@@ -1,4 +1,4 @@
-import "server-only";
+// "server-only" 를 쓰지 않는다: Netlify 백그라운드 함수(analysis-job)도 이 파일을 불러온다. 서버 코드에서만 불러올 것
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore, type Transaction } from "firebase-admin/firestore";
 import type { Report, Resident, Village } from "@/lib/types";

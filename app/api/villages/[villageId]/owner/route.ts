@@ -32,7 +32,7 @@ export async function POST(
       case "reports":
         return listReportVersions(villageId, cred);
       case "analyze":
-        return { report: await analyzeReport(villageId, cred) };
+        return { report: await analyzeReport(villageId, cred, new URL(request.url).origin) };
       case "checkout":
         return startCheckout(villageId, cred);
       default:

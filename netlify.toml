@@ -1,0 +1,6 @@
+# Next.js 사이트 설정은 Netlify가 자동으로 한다. 여기에는 직접 만든 함수 설정만 둔다.
+
+# 리포트 분석 백그라운드 함수 (netlify/functions/analyze-report-background.mts)
+# firebase-admin 은 묶지 않고 node_modules 에서 그대로 불러온다 (gRPC 등 묶기 어려운 의존성이 있다)
+[functions."analyze-report-background"]
+  external_node_modules = ["firebase-admin"]
