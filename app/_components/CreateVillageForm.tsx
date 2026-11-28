@@ -37,7 +37,7 @@ export function CreateVillageForm() {
         value={name}
         onChange={(e) => setName(e.target.value)}
         maxLength={12}
-        placeholder="예: 왁왁"
+        placeholder="예: 홍길동"
         autoComplete="off"
         className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base outline-none focus:border-emerald-600"
       />

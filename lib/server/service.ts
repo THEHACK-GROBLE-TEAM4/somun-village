@@ -12,7 +12,10 @@ import type {
   Resident,
   Village,
 } from "@/lib/types";
-import { isTextOk } from "./moderate";
+import { choiceText, questionText } from "@/lib/report/labels";
+import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
+import { adviceWithLlm, characterTextWithLlm } from "./llm";
+import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
 
 /** 사용자에게 그대로 보여 줄 수 있는 오류 */
@@ -135,13 +138,26 @@ export async function addResident(
     throw new AppError("이 마을은 주민이 가득 찼어요.");
   }
 
-  // 주관식과 직접 쓴 글은 저장하기 전에 걸러 낸다.
-  if (!(await isTextOk(name)) || (nickname && !(await isTextOk(nickname)))) {
+  // 직접 쓴 글은 저장하기 전에 한 번에 걸러 낸다 (금칙어 → LLM)
+  const scene = answers.q17?.slice(0, 10) || null;
+  const cheer = answers.q20 || null;
+  const items = [
+    { kind: "캐릭터 이름", text: name },
+    { kind: "닉네임", text: nickname },
+    { kind: "올해의 명장면", text: scene },
+    { kind: "응원 한마디", text: cheer },
+  ] as const;
+  const present = items.filter(
+    (item): item is (typeof items)[number] & { text: string } => Boolean(item.text),
+  );
+  const verdicts = await checkTexts(present);
+  let next = 0;
+  const [nameOk, nicknameOk, sceneOk, cheerOk] = items.map((item) =>
+    item.text ? verdicts[next++] : false,
+  );
+  if (!nameOk || (nickname && !nicknameOk)) {
     throw new AppError("이름에 쓸 수 없는 표현이 있어요.");
   }
-  const scene = answers.q17?.slice(0, 10) || null;
-  const sceneOk = scene ? await isTextOk(scene) : false;
-  const cheerOk = answers.q20 ? await isTextOk(answers.q20) : false;
 
   const resident: Resident = {
     id: randomId(12),
@@ -240,7 +256,23 @@ export async function getReport(
     inputs,
     Date.now(),
   );
+  // 문장만 LLM 이 쓴다. 실패하면 null 로 두고 화면이 기본 문장을 쓴다.
+  report.advice = await adviceWithLlm(report.residentCount, adviceInput(report));
   return store.saveReportOnce(report);
+}
+
+/** 조언에 넘기는 집계: 2027 키워드(q19)와 성격(q7~q12) 문항의 선택지 문구별 인원 */
+function adviceInput(report: Report): Record<string, Record<string, number>> {
+  const ids: QuestionId[] = ["q19", "q7", "q8", "q9", "q10", "q11", "q12"];
+  const result: Record<string, Record<string, number>> = {};
+  for (const id of ids) {
+    const counts = report.stats[id];
+    if (!counts) continue;
+    result[questionText(id)] = Object.fromEntries(
+      Object.entries(counts).map(([choiceId, n]) => [choiceText(id, choiceId), n]),
+    );
+  }
+  return result;
 }
 
 /**
@@ -282,14 +314,44 @@ export async function startCheckout(
   return { url };
 }
 
-/** 캐릭터 이름 후보·소개·대사. LLM 연결 전이라 고정 문구를 돌려준다. */
+const DEFAULT_CHARACTER_TEXT: CharacterText = {
+  nameCandidates: ["몽글이", "반짝이", "두둥이"],
+  intro: "알고 보면 더 매력 있는 친구",
+  lines: ["안녕!", "오늘 뭐 해?", "가자!"],
+};
+
+/** 개수와 길이를 맞춘다. 모자라면 기본 문구로 채운다 */
+function fitList(values: string[], count: number, max: number, fallback: string[]) {
+  const cleaned = values.map((v) => v.trim().slice(0, max)).filter(Boolean);
+  const unique = [...new Set(cleaned)];
+  for (const f of fallback) if (unique.length < count && !unique.includes(f)) unique.push(f);
+  return unique.slice(0, count);
+}
+
+/** 캐릭터 이름 후보 3개·한 줄 소개·대사 3개. LLM(Haiku)이 실패하면 기본 문구 */
 export async function generateCharacterText(
   answersInput: unknown,
 ): Promise<CharacterText> {
-  parseAnswers(answersInput);
+  const answers = parseAnswers(answersInput);
+  // 주관식은 넘기지 않는다 (검열 전 글이라서)
+  const readable: Record<string, string> = {};
+  for (const [id, value] of Object.entries(answers) as [QuestionId, string][]) {
+    if (FREE_TEXT_QUESTIONS.includes(id)) continue;
+    readable[questionText(id)] = choiceText(id, value);
+  }
+  const draft = await characterTextWithLlm(readable);
+  if (!draft) return DEFAULT_CHARACTER_TEXT;
+
+  // 모델이 쓴 글이라 금칙어만 한 번 더 본다
+  const intro = draft.intro.trim().slice(0, 60);
   return {
-    nameCandidates: ["몽글이", "반짝이", "두둥이"],
-    intro: "알고 보면 더 매력 있는 친구",
-    lines: ["안녕!", "오늘 뭐 해?", "가자!"],
+    nameCandidates: fitList(
+      draft.names.filter(passesWordList),
+      3,
+      12,
+      DEFAULT_CHARACTER_TEXT.nameCandidates,
+    ),
+    intro: intro && passesWordList(intro) ? intro : DEFAULT_CHARACTER_TEXT.intro,
+    lines: fitList(draft.lines.filter(passesWordList), 3, 30, DEFAULT_CHARACTER_TEXT.lines),
   };
 }
