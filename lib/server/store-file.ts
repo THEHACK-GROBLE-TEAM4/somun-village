@@ -131,13 +131,15 @@ export function createFileStore(): Store {
       save(data);
       return true;
     },
-    async saveAnalysis(villageId, version, analysis) {
+    async saveAnalysis(villageId, version, analysis, durationMs) {
       const data = load();
       const report = data.reports[reportKey(villageId, version)];
       if (!report) return;
       report.analysis = analysis;
       report.analysisStatus = analysis ? "ready" : "failed";
       report.analysisStartedAt = null;
+      report.analysisFinishedAt = Date.now();
+      report.analysisMs = durationMs;
       save(data);
     },
     async setSpecialParts(villageId, parts) {

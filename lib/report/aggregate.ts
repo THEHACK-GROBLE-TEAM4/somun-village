@@ -183,6 +183,8 @@ export function buildReport(
     analysisStatus: "pending",
     analysis: null,
     analysisStartedAt: null,
+    analysisFinishedAt: null,
+    analysisMs: null,
     createdAt: now,
   };
 }

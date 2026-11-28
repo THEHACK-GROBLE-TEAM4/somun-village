@@ -273,6 +273,8 @@ function normalizeReport(report: Report): Report {
     analysisStatus: report.analysisStatus ?? (report.analysis ? "ready" : "pending"),
     analysis: report.analysis ?? null,
     analysisStartedAt: report.analysisStartedAt ?? null,
+    analysisFinishedAt: report.analysisFinishedAt ?? null,
+    analysisMs: report.analysisMs ?? null,
   };
 }
 
@@ -294,7 +296,7 @@ export async function analyzeReport(
   if (!llmEnabled()) {
     // 키가 없으면 쓸 수 없다. 기다리지 않게 실패로 표시해 기본 리포트를 보여 준다
     if (report.analysisStatus === "pending") {
-      await store.saveAnalysis(villageId, report.version, null);
+      await store.saveAnalysis(villageId, report.version, null, null);
     }
     return { ...report, analysisStatus: "failed" };
   }
@@ -308,13 +310,18 @@ export async function analyzeReport(
 
   const village = await store.getVillage(villageId);
   const ownerName = village?.ownerName ?? "마을 주인";
+  const started = Date.now();
   const analysis = await analysisWithLlm(ownerName, analysisInput(report, ownerName));
-  await store.saveAnalysis(villageId, report.version, analysis);
+  const analysisMs = Date.now() - started;
+  console.log(`[report] ${villageId} v${report.version} 분석 ${analysis ? "완료" : "실패"} ${analysisMs}ms`);
+  await store.saveAnalysis(villageId, report.version, analysis, analysisMs);
   return {
     ...report,
     analysis,
     analysisStatus: analysis ? "ready" : "failed",
     analysisStartedAt: null,
+    analysisFinishedAt: started + analysisMs,
+    analysisMs,
   };
 }
 

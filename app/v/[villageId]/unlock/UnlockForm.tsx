@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
 import { redeemCode, refreshVillage, startCheckout } from "@/lib/data";
+import { saveLastCheckout } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
 /** 결제창을 연 뒤 결제 완료(웹훅)를 기다리는 시간 */
@@ -119,18 +120,16 @@ export function UnlockForm({ villageId }: { villageId: string }) {
     if (paying || !ownerToken) return;
     setPaying(true);
     setPayError(null);
-    // 팝업 차단을 피하려고 누르는 순간 새 탭을 먼저 연다
-    const tab = window.open("", "_blank");
     try {
       const url = await startCheckout(village.id, ownerToken);
+      // 같은 탭에서 결제창으로 간다. 결제가 끝나면 그로블이 /paid 로 돌려보내고,
+      // /paid 가 여기 남긴 마을로 리포트를 연다. 뒤로 가기로 돌아와도 이 화면이 결제를 기다린다.
       writePendingSince(village.id, Date.now());
+      saveLastCheckout(village.id);
       setWaiting(true);
-      if (tab) tab.location.href = url;
-      else window.location.href = url;
+      window.location.href = url;
     } catch (e) {
-      tab?.close();
       setPayError((e as Error).message);
-    } finally {
       setPaying(false);
     }
   }
@@ -178,8 +177,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
         </Button>
         {waiting && (
           <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            결제를 기다리고 있어요. 결제를 마치면 이 화면이 리포트로 넘어가요.
-            결제창을 닫았다면 이 화면으로 돌아와 주세요.
+            결제를 기다리고 있어요. 결제를 마치면 리포트로 넘어가요.
           </p>
         )}
       </Card>

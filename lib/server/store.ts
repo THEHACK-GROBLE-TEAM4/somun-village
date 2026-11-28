@@ -59,11 +59,12 @@ export interface Store {
     now: number,
     staleMs: number,
   ): Promise<boolean>;
-  /** 분석 본문을 저장한다. null 이면 실패(failed)로 표시 */
+  /** 분석 본문을 저장한다. null 이면 실패(failed)로 표시. durationMs 는 작성에 걸린 시간 */
   saveAnalysis(
     villageId: string,
     version: number,
     analysis: ReportAnalysis | null,
+    durationMs: number | null,
   ): Promise<void>;
   /** 이장님 생김새를 마을 공개 정보에 둔다 (방문자도 마을에서 본다). null 이면 지운다 */
   setSpecialParts(villageId: string, parts: Parts | null): Promise<void>;
