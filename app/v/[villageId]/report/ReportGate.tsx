@@ -1,8 +1,57 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { getReport } from "@/lib/data";
+import type { Report } from "@/lib/types";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
+import { ReportView } from "./ReportView";
+
+type ReportState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; report: Report | null };
+
+function UnlockedReport({
+  villageId,
+  ownerName,
+  ownerToken,
+}: {
+  villageId: string;
+  ownerName: string;
+  ownerToken: string;
+}) {
+  const [state, setState] = useState<ReportState>({ status: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    getReport(villageId, ownerToken).then(
+      (report) => !cancelled && setState({ status: "ready", report }),
+      (error: Error) =>
+        !cancelled && setState({ status: "error", message: error.message }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [villageId, ownerToken]);
+
+  if (state.status === "loading") {
+    return <CenterMessage>친구들의 답을 모으는 중…</CenterMessage>;
+  }
+  if (state.status === "error" || !state.report) {
+    return (
+      <CenterMessage>
+        {state.status === "error"
+          ? state.message
+          : "리포트를 불러오지 못했어요. 잠시 후 다시 열어 주세요."}
+      </CenterMessage>
+    );
+  }
+  return (
+    <ReportView report={state.report} ownerName={ownerName} villageId={villageId} />
+  );
+}
 
 export function ReportGate({ villageId }: { villageId: string }) {
   const { state } = useOwnerVillage(villageId);
@@ -35,20 +84,13 @@ export function ReportGate({ villageId }: { villageId: string }) {
   const count = village.residentCount;
   const remaining = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
 
-  // 결제해서 연 상태. 리포트 내용은 다음 작업에서 만든다.
   if (village.reportVersion > 0) {
     return (
-      <CenterMessage
-        action={
-          <LinkButton href={`/v/${village.id}`} variant="secondary">
-            마을에서 이장님 만나기
-          </LinkButton>
-        }
-      >
-        리포트가 열렸어요.
-        <br />
-        리포트 화면은 준비 중이에요.
-      </CenterMessage>
+      <UnlockedReport
+        villageId={village.id}
+        ownerName={village.ownerName}
+        ownerToken={ownerToken}
+      />
     );
   }
 

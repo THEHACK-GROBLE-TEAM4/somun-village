@@ -1,11 +1,13 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import { buildReport, type ReportInput } from "@/lib/report/aggregate";
 import type {
   Answers,
   CharacterText,
   Parts,
   QuestionId,
+  Report,
   Resident,
   Village,
 } from "@/lib/types";
@@ -200,10 +202,44 @@ export async function redeemCode(
   return { ...village, reportVersion: Math.max(village.reportVersion, 1) };
 }
 
-/** 최신 리포트. 리포트 생성은 아직 만들지 않아서 항상 null 이다. */
-export async function getReport(villageId: string, ownerToken: unknown) {
+/**
+ * 최신 리포트. 잠겨 있으면 null.
+ * 리포트는 결제(해제) 뒤 주인이 처음 열 때 그 시점의 응답으로 만들어 저장하고, 그다음부터는 저장된 것을 보여 준다.
+ * 해제 방식(코드·웹훅)과 상관없이 reportVersion 만 올라가면 여기서 만들어진다.
+ */
+export async function getReport(
+  villageId: string,
+  ownerToken: unknown,
+): Promise<Report | null> {
   await requireOwner(villageId, ownerToken);
-  return null;
+  const store = await getStore();
+  const village = await store.getVillage(villageId);
+  if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
+  if (village.reportVersion < 1) return null;
+
+  const existing = await store.getReport(villageId, village.reportVersion);
+  if (existing) return existing;
+
+  const [residents, privates] = await Promise.all([
+    store.listResidents(villageId),
+    store.listResidentPrivates(villageId),
+  ]);
+  const inputs: ReportInput[] = residents
+    .filter((r) => privates[r.id])
+    .map((r) => ({
+      id: r.id,
+      parts: r.parts,
+      answers: privates[r.id].answers,
+      scene: r.scene,
+      cheerOk: privates[r.id].cheerOk,
+    }));
+  const report = buildReport(
+    villageId,
+    village.reportVersion,
+    inputs,
+    Date.now(),
+  );
+  return store.saveReportOnce(report);
 }
 
 /** 캐릭터 이름 후보·소개·대사. LLM 연결 전이라 고정 문구를 돌려준다. */

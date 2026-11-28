@@ -1,7 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import type { Resident, Village } from "@/lib/types";
+import type { Report, Resident, Village } from "@/lib/types";
 import type { RedeemResult, ResidentPrivate, Store } from "./store";
 
 /** 로컬 개발에서만 통하는 잠금 해제 코드. 몇 번이든 쓸 수 있다. */
@@ -13,7 +13,12 @@ type Data = {
   residents: Resident[];
   privates: Record<string, ResidentPrivate>;
   usedCodes: Record<string, string>;
+  /** "{villageId}:v{version}" → 리포트 */
+  reports: Record<string, Report>;
 };
+
+const reportKey = (villageId: string, version: number) =>
+  `${villageId}:v${version}`;
 
 const FILE = path.join(process.cwd(), ".data", "store.json");
 
@@ -24,6 +29,7 @@ function load(): Data {
     residents: [],
     privates: {},
     usedCodes: {},
+    reports: {},
   };
   try {
     return { ...empty, ...JSON.parse(fs.readFileSync(FILE, "utf8")) };
@@ -91,6 +97,18 @@ export function createFileStore(): Store {
       village.reportVersion = Math.max(village.reportVersion, 1);
       save(data);
       return "ok";
+    },
+    async getReport(villageId, version) {
+      return load().reports[reportKey(villageId, version)] ?? null;
+    },
+    async saveReportOnce(report) {
+      const data = load();
+      const key = reportKey(report.villageId, report.version);
+      const existing = data.reports[key];
+      if (existing) return existing;
+      data.reports[key] = report;
+      save(data);
+      return report;
     },
   };
 }

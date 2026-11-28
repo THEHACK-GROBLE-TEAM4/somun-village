@@ -1,5 +1,5 @@
 import "server-only";
-import type { Answers, Resident, Village } from "@/lib/types";
+import type { Answers, Report, Resident, Village } from "@/lib/types";
 
 /** 주민의 비공개 정보. 마을 주인 권한을 확인한 서버 코드만 읽는다. */
 export type ResidentPrivate = {
@@ -30,6 +30,13 @@ export interface Store {
   unlockVillage(villageId: string): Promise<void>;
   /** 1회용 코드를 쓰고 마을을 연다. 같은 마을이 같은 코드를 다시 내면 ok */
   redeemCode(code: string, villageId: string): Promise<RedeemResult>;
+  /** 해당 버전 리포트. 없으면 null */
+  getReport(villageId: string, version: number): Promise<Report | null>;
+  /**
+   * 리포트를 저장한다. 같은 버전이 이미 있으면 덮어쓰지 않고 있던 것을 돌려준다.
+   * (두 요청이 동시에 만들어도 한 번 만든 리포트는 바뀌지 않는다)
+   */
+  saveReportOnce(report: Report): Promise<Report>;
 }
 
 let cached: Promise<Store> | null = null;
