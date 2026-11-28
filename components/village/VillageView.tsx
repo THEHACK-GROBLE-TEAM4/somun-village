@@ -138,9 +138,9 @@ export function VillageView({ villageId }: { villageId: string }) {
   const joinUrl = typeof window === "undefined" ? "" : `${window.location.origin}/v/${villageId}/join`;
 
   const share = async () => {
+    // 링크만 공유한다. 문구를 같이 넘기면 공유 창의 "복사"가 문구+링크를 한꺼번에 복사한다.
+    // 카톡·인스타는 링크 미리보기 제목("○○네 마을 주민 모집 중")이 따로 뜬다
     const shareData = {
-      title: `${village.ownerName}네 마을 주민 모집 중`,
-      text: `질문 20개에 답하면 캐릭터가 만들어져서 ${village.ownerName}네 마을에 살게 돼요`,
       url: joinUrl,
     };
     try {

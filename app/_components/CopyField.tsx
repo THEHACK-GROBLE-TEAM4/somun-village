@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "./ui";
+
+const noSubscribe = () => () => {};
+
+/** 지금 사이트 주소 (https://…). 서버에서 그릴 때는 빈 문자열이라 화면이 어긋나지 않는다 */
+function useOrigin(): string {
+  return useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+}
 
 /** 링크를 보여 주고 복사·공유하게 한다. path는 "/v/…" 처럼 사이트 안 경로 */
 export function CopyField({
@@ -11,10 +18,14 @@ export function CopyField({
 }: {
   path: string;
   copyLabel: string;
-  /** 주면 공유 버튼이 생긴다 (휴대폰의 공유 창) */
+  /** 주면 공유 버튼이 생긴다 (휴대폰의 공유 창). 공유할 때는 링크만 넘긴다 */
   shareText?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const origin = useOrigin();
+  // 보여 주는 주소: https 부터 전체. # 뒤(관리 링크의 열쇠)는 가린다
+  const [base, hash] = path.split("#");
+  const shown = `${origin}${base}${hash !== undefined ? "#…" : ""}`;
   const url = () => new URL(path, window.location.origin).toString();
 
   async function copy() {
@@ -30,7 +41,9 @@ export function CopyField({
   async function share() {
     if (!navigator.share) return copy();
     try {
-      await navigator.share({ text: shareText, url: url() });
+      // 링크만 넘긴다. 문구를 같이 넘기면 공유 창의 "복사"가 문구+링크를 한꺼번에 복사한다.
+      // 카톡·인스타는 링크 미리보기 제목("○○네 마을 주민 모집 중")이 따로 뜬다
+      await navigator.share({ url: url() });
     } catch {
       // 공유 창을 닫은 경우
     }
@@ -38,9 +51,8 @@ export function CopyField({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="truncate rounded-xl bg-stone-100 px-3 py-2 text-xs text-stone-600">
-        {path.split("#")[0]}
-        {path.includes("#") ? "#…" : ""}
+      <p className="rounded-xl bg-stone-100 px-3 py-2 text-xs break-all text-stone-600 select-all">
+        {shown}
       </p>
       <div className="flex gap-2">
         {shareText && <Button onClick={share}>공유하기</Button>}
