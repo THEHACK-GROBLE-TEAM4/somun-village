@@ -83,20 +83,61 @@ export type MayorHouseState = "empty" | "building" | "done";
 
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
+/** 설문 영역 (기획서 "설문 설계 > 구성") */
+export type Domain = "image" | "personality" | "year2026" | "relation";
+
+/**
+ * 리포트에 들어가는 값은 문구가 아니라 선택지 id 다.
+ * 화면에 보여 줄 때 문항 정의(B)에서 문구로 바꾼다. 응답이 하나도 없으면 null.
+ */
+export type ChoiceId = string | null;
+
 /** 특별 캐릭터 — 문항별 최다 응답으로 만든 "친구들이 보는 진짜 나" */
 export type SpecialCharacter = {
+  /** 파츠별로 주민들 캐릭터에서 가장 많이 나온 값 */
   parts: Parts;
-  title: string;
+  /** 칭호 재료: q16 상 + q13 올해 키워드 (예: "갓생 성실상") */
+  award: ChoiceId;
+  keyword: ChoiceId;
+  /** q14 올해의 장르 */
+  genre: ChoiceId;
+  /** q15 말버릇 */
+  catchphrase: ChoiceId;
+  /** q19 2027 키워드 */
+  keyword2027: ChoiceId;
+  /** 영역별 일치도 0~1 */
+  domainMatch: Record<Domain, number>;
+  /** 전체 일치도 0~1 */
+  overallMatch: number;
   rarity: Rarity;
 };
 
-/** 리포트. 세부 구성은 A가 리포트를 만들면서 채운다. */
+/** 의견이 갈린 문항 */
+export type SplitQuestion = {
+  questionId: QuestionId;
+  /** 많이 나온 순서대로 위 두 개 */
+  top: { choiceId: string; count: number }[];
+  /** 가장 많이 나온 답의 비율 0~1 (낮을수록 많이 갈림) */
+  topShare: number;
+};
+
+/** 리포트. 결제 시점(또는 재분석 시점)의 응답으로 만든 스냅숏이다. */
 export type Report = {
   villageId: string;
   version: number;
   residentCount: number;
   specialCharacter: SpecialCharacter;
-  /** 문항별 응답 분포. 예: { q9: { hold: 4, face: 2 } } */
+  /** 객관식 문항별 응답 분포. 예: { q9: { hold: 4, face: 2 } } */
   stats: Record<QuestionId, Record<string, number>>;
+  /** 첫인상(q1 최다) → 지금(q2 최다) */
+  firstImpression: { before: ChoiceId; after: ChoiceId };
+  /** 의견이 갈린 문항 TOP 3 */
+  splitQuestions: SplitQuestion[];
+  /** 친구들이 꼽은 명장면 (q17, 필터 통과한 것만) */
+  scenes: string[];
+  /** 2027 조언 문장. LLM 연결 전이거나 실패하면 null (화면이 기본 문장을 쓴다) */
+  advice: string | null;
+  /** 응원 한마디 전체 (q20, 필터 통과한 것만) */
+  cheers: string[];
   createdAt: number;
 };

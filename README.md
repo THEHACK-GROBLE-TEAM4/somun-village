@@ -9,6 +9,7 @@ npm install
 npm run dev     # http://localhost:3000
 npm run lint
 npm run build
+npm test        # 리포트 집계 테스트
 ```
 
 ## 담당
@@ -30,6 +31,7 @@ npm run build
 | `app/v/[villageId]/owner/` | 마을 관리 (관리용 비밀 링크로 들어오는 곳) | A |
 | `app/api/` | 서버 API | A |
 | `app/_components/` | 공용 버튼·카드 등 | A (B도 가져다 써도 됨) |
+| `lib/report/` | 리포트 집계(순수 함수·테스트), id→문구 변환 | A |
 | `lib/server/` | 서버 전용: 저장소(Firestore / 로컬 파일), 검증, 필터 | A |
 | `lib/owner.ts`, `lib/useOwnerVillage.ts` | 관리용 토큰 보관, 주인 확인 | A |
 | `firestore.rules` | 브라우저의 Firestore 직접 접근 전부 거절 | A |
@@ -68,7 +70,7 @@ npm run build
 | `mayorHouseState(village)` | 이장님 집 상태 `empty` / `building` / `done` |
 | `verifyOwner(villageId, ownerToken)` | 주인 확인 |
 | `redeemCode(villageId, ownerToken, code)` | 잠금 해제. 로컬 파일 저장소에서는 `TEST`, Firestore에서는 `unlocks` 컬렉션의 1회용 코드 |
-| `getReport(villageId, ownerToken)` | 최신 리포트 (아직 항상 `null`) |
+| `getReport(villageId, ownerToken)` | 최신 리포트. 잠겨 있으면 `null`. 해제 뒤 처음 열 때 그 시점 응답으로 만들어 저장하고, 이후엔 저장된 것을 돌려준다 |
 
 모두 브라우저에서 불러야 한다 (클라이언트 컴포넌트의 이벤트나 effect 안).
 

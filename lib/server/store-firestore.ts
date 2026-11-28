@@ -1,7 +1,7 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import type { Resident, Village } from "@/lib/types";
+import type { Report, Resident, Village } from "@/lib/types";
 import type { RedeemResult, ResidentPrivate, Store } from "./store";
 
 /**
@@ -9,6 +9,7 @@ import type { RedeemResult, ResidentPrivate, Store } from "./store";
  * - villages/{id}                      공개 정보
  * - villages/{id}/residents/{rid}      주민 공개 정보
  * - villages/{id}/privates/{rid}       응답 내용 (주인만)
+ * - villages/{id}/reports/v{version}   리포트 (주인만)
  * - villageSecrets/{id}                관리용 토큰의 해시
  * - unlocks/{code}                     1회용 잠금 해제 코드 { product, villageId, usedAt }
  *
@@ -97,6 +98,28 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
           tx.update(villageRef, { reportVersion: 1 });
         }
         return "ok";
+      });
+    },
+
+    async getReport(villageId, version) {
+      const snap = await villages
+        .doc(villageId)
+        .collection("reports")
+        .doc(`v${version}`)
+        .get();
+      return snap.exists ? (snap.data() as Report) : null;
+    },
+
+    async saveReportOnce(report) {
+      const ref = villages
+        .doc(report.villageId)
+        .collection("reports")
+        .doc(`v${report.version}`);
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (snap.exists) return snap.data() as Report;
+        tx.create(ref, report);
+        return report;
       });
     },
   };
