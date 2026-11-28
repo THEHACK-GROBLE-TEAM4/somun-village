@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Character } from "@/components/character/Character";
+import { SaveVillageStoryButton } from "@/components/share/StoryButtons";
 import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { getVillage, listResidents, mayorHouseState } from "@/lib/data";
@@ -203,6 +204,12 @@ export function VillageView({ villageId }: { villageId: string }) {
         <button className="btn-primary" onClick={share}>
           {copied ? "링크를 복사했어요!" : "링크 공유해서 주민 모집하기"}
         </button>
+        <SaveVillageStoryButton
+          villageId={villageId}
+          ownerName={village.ownerName}
+          residents={data.residents}
+          mayor={mayor}
+        />
         <Link href={`/v/${villageId}/join`} className="btn-secondary">
           이 마을에 내 캐릭터 보내기
         </Link>

@@ -4,7 +4,8 @@ import { SCENE } from "./layout";
 
 const LINE = "#5A3E2B";
 
-export function SceneBackground() {
+/** 기본은 부모를 꽉 채운다. 스토리 이미지 안에 넣을 때는 x·y·width·height를 넘긴다. */
+export function SceneBackground(props: React.SVGProps<SVGSVGElement>) {
   const { width, height } = SCENE;
   return (
     <svg
@@ -12,6 +13,7 @@ export function SceneBackground() {
       preserveAspectRatio="none"
       className="absolute inset-0 h-full w-full"
       aria-hidden
+      {...props}
     >
       <rect width={width} height={height} fill="#BFE3A0" />
       {/* 언덕 */}
