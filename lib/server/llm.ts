@@ -29,7 +29,18 @@ function getClient(): Anthropic | null {
   const apiKey = process.env.LLM_API_KEY?.trim();
   // 재시도로 시간을 끌기보다 실패하면 바로 기본 문구로 간다
   client = apiKey ? new Anthropic({ apiKey, maxRetries: 0 }) : null;
+  // 배포에서 키가 함수까지 오지 않았는지 로그로 바로 알 수 있게 (키 값은 남기지 않는다)
+  if (!client) console.warn("[llm] LLM_API_KEY 가 없어요. LLM 없이 기본 문구·금칙어 필터로 동작합니다.");
+  else console.log(`[llm] LLM 사용 (키 길이 ${apiKey!.length})`);
   return client;
+}
+
+/** 실패 원인을 로그에 남길 만큼만 줄인다 (상태 코드·오류 종류·메시지) */
+function describeError(error: unknown): string {
+  if (error instanceof Anthropic.APIError) {
+    return `${error.status ?? "-"} ${error.name}: ${error.message}`.slice(0, 300);
+  }
+  return error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : String(error);
 }
 
 export function llmEnabled(): boolean {
@@ -66,7 +77,7 @@ async function askFast<T extends z.ZodType>(
     }
     return response.parsed_output ?? null;
   } catch (error) {
-    console.error(`[llm] ${label} 실패`, error instanceof Error ? error.message : error);
+    console.error(`[llm] ${label} 실패`, describeError(error));
     return null;
   }
 }
@@ -202,7 +213,7 @@ async function askAnalysis<T extends z.ZodType>(
     }
     return response.parsed_output ?? null;
   } catch (error) {
-    console.error(`[llm] ${label} 실패 ${Date.now() - started}ms`, error instanceof Error ? error.message : error);
+    console.error(`[llm] ${label} 실패 ${Date.now() - started}ms`, describeError(error));
     return null;
   }
 }
