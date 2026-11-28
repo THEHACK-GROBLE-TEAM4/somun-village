@@ -146,7 +146,7 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
       });
     },
 
-    async saveAnalysis(villageId, version, analysis) {
+    async saveAnalysis(villageId, version, analysis, durationMs) {
       await villages
         .doc(villageId)
         .collection("reports")
@@ -155,6 +155,8 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
           analysis,
           analysisStatus: analysis ? "ready" : "failed",
           analysisStartedAt: null,
+          analysisFinishedAt: Date.now(),
+          analysisMs: durationMs,
         });
     },
 
