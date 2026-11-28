@@ -1,5 +1,6 @@
 // 설문 → 캐릭터 공개 → 캐릭터 보내기 (담당: B)
 import { Suspense } from "react";
+import { JoinFlow } from "@/components/survey/JoinFlow";
 
 type Props = PageProps<"/v/[villageId]/join">;
 
@@ -14,9 +15,5 @@ export default function JoinPage({ params }: Props) {
 
 async function Join({ params }: Pick<Props, "params">) {
   const { villageId } = await params;
-  return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <p className="text-sm opacity-70">설문 화면 자리 ({villageId})</p>
-    </main>
-  );
+  return <JoinFlow villageId={villageId} />;
 }
