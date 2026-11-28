@@ -4,6 +4,12 @@
  */
 const key = (villageId: string) => `somun-village:owner:${villageId}`;
 
+/**
+ * 관리 링크 토큰 없이 구글 로그인 계정으로만 주인일 때 ownerToken 자리에 넣는 값.
+ * 서버에서 토큰으로는 맞지 않고, 함께 보내는 로그인 토큰으로 주인이 확인된다.
+ */
+export const ACCOUNT_OWNER = "account";
+
 export function getOwnerToken(villageId: string): string | null {
   try {
     return window.localStorage.getItem(key(villageId));

@@ -5,6 +5,7 @@
  * 실패하면 사용자에게 보여 줄 수 있는 메시지를 담은 Error를 던진다.
  */
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import { currentIdToken } from "@/lib/firebase-client";
 import type {
   Answers,
   CharacterText,
@@ -39,6 +40,20 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 const villagePath = (villageId: string) =>
   `/api/villages/${encodeURIComponent(villageId)}`;
 
+/**
+ * 마을 주인만 하는 요청. 관리 링크 토큰과 (로그인했다면) 구글 ID 토큰을 함께 보내고,
+ * 서버는 둘 중 하나만 맞으면 주인으로 본다.
+ */
+async function ownerApi<T>(
+  villageId: string,
+  action: string,
+  ownerToken: string,
+  extra: Record<string, unknown> = {},
+): Promise<T> {
+  const idToken = await currentIdToken();
+  return api<T>(`${villagePath(villageId)}/owner`, { action, ownerToken, idToken, ...extra });
+}
+
 type VillageWithResidents = { village: Village; residents: Resident[] };
 
 // getVillage 와 listResidents 를 연달아 불러도 요청은 한 번만 가도록 잠깐 기억해 둔다.
@@ -62,10 +77,25 @@ export function getVillageWithResidents(
 }
 
 /** 마을을 만든다. ownerToken은 관리용 비밀 링크에 쓰는 값이라 주인 브라우저에만 둔다. */
-export function createVillage(
+export async function createVillage(
   ownerName: string,
 ): Promise<{ village: Village; ownerToken: string }> {
-  return api("/api/villages", { ownerName });
+  // 로그인한 상태면 만든 마을이 그 계정에 바로 연결된다
+  const idToken = await currentIdToken();
+  return api("/api/villages", { ownerName, idToken });
+}
+
+/** 로그인한 계정에 연결된 마을 목록 (로그인 안 했으면 빈 목록) */
+export async function myVillages(): Promise<Village[]> {
+  const idToken = await currentIdToken();
+  if (!idToken) return [];
+  const { villages } = await api<{ villages: Village[] }>("/api/me/villages", { idToken });
+  return villages;
+}
+
+/** 관리 링크로 들어온 마을을 로그인한 구글 계정에 연결한다 */
+export async function linkVillage(villageId: string, ownerToken: string): Promise<void> {
+  await ownerApi(villageId, "link", ownerToken);
 }
 
 export async function getVillage(villageId: string): Promise<Village | null> {
@@ -99,16 +129,20 @@ export function mayorHouseState(village: Village): MayorHouseState {
   return "empty";
 }
 
-/** 주인 확인. 관리용 비밀 링크의 토큰이 맞는지 본다. */
-export async function verifyOwner(
-  villageId: string,
-  ownerToken: string,
-): Promise<boolean> {
-  const { ok } = await api<{ ok: boolean }>(`${villagePath(villageId)}/owner`, {
-    action: "verify",
-    ownerToken,
-  });
-  return ok;
+export type OwnerCheck = {
+  /** 주인이 맞음 (관리 링크 토큰 또는 로그인 계정) */
+  ok: boolean;
+  /** 관리 링크 토큰이 맞음 */
+  byToken: boolean;
+  /** 로그인한 계정이 이 마을에 연결돼 있음 */
+  byAccount: boolean;
+  /** 이 마을이 어떤 계정에든 연결돼 있음 */
+  linked: boolean;
+};
+
+/** 주인 확인. 관리 링크 토큰(없으면 빈 문자열)과 로그인 계정 중 하나가 맞는지 본다. */
+export function verifyOwner(villageId: string, ownerToken: string): Promise<OwnerCheck> {
+  return ownerApi<OwnerCheck>(villageId, "verify", ownerToken);
 }
 
 /** 잠금 해제 코드를 쓴다. 성공하면 리포트가 열린 마을을 돌려준다. */
@@ -118,10 +152,9 @@ export async function redeemCode(
   code: string,
 ): Promise<{ ok: true; village: Village } | { ok: false; reason: string }> {
   try {
-    const { village } = await api<{ village: Village }>(
-      `${villagePath(villageId)}/owner`,
-      { action: "redeem", ownerToken, code },
-    );
+    const { village } = await ownerApi<{ village: Village }>(villageId, "redeem", ownerToken, {
+      code,
+    });
     recent.delete(villageId);
     return { ok: true, village };
   } catch (error) {
@@ -134,10 +167,7 @@ export async function getReport(
   villageId: string,
   ownerToken: string,
 ): Promise<Report | null> {
-  const { report } = await api<{ report: Report | null }>(
-    `${villagePath(villageId)}/owner`,
-    { action: "report", ownerToken },
-  );
+  const { report } = await ownerApi<{ report: Report | null }>(villageId, "report", ownerToken);
   return report;
 }
 
@@ -149,10 +179,7 @@ export async function analyzeReport(
   villageId: string,
   ownerToken: string,
 ): Promise<Report | null> {
-  const { report } = await api<{ report: Report | null }>(
-    `${villagePath(villageId)}/owner`,
-    { action: "analyze", ownerToken },
-  );
+  const { report } = await ownerApi<{ report: Report | null }>(villageId, "analyze", ownerToken);
   return report;
 }
 
@@ -161,10 +188,7 @@ export async function startCheckout(
   villageId: string,
   ownerToken: string,
 ): Promise<string> {
-  const { url } = await api<{ url: string }>(`${villagePath(villageId)}/owner`, {
-    action: "checkout",
-    ownerToken,
-  });
+  const { url } = await ownerApi<{ url: string }>(villageId, "checkout", ownerToken);
   return url;
 }
 

@@ -18,7 +18,7 @@ import {
  * - villages/{id}/residents/{rid}      주민 공개 정보
  * - villages/{id}/privates/{rid}       응답 내용 (주인만)
  * - villages/{id}/reports/v{version}   리포트 (주인만)
- * - villageSecrets/{id}                관리용 토큰의 해시
+ * - villageSecrets/{id}                관리용 토큰의 해시, 연결된 구글 계정 uid (ownerUid)
  * - unlocks/{code}                     1회용 잠금 해제 코드 { product, villageId, usedAt }
  * - orders/{id}                        결제 주문 (pending → paid → refunded)
  * - paymentEvents/{sha256(key)}        받은 그로블 웹훅 기록과 원문
@@ -33,13 +33,37 @@ export function createFirestoreStore(serviceAccountJson: string): Store {
   const villages = db.collection("villages");
 
   return {
-    async createVillage(village, ownerTokenHash) {
+    async createVillage(village, ownerTokenHash, ownerUid) {
       const batch = db.batch();
       batch.create(villages.doc(village.id), village);
       batch.create(db.collection("villageSecrets").doc(village.id), {
         ownerTokenHash,
+        ownerUid,
       });
       await batch.commit();
+    },
+
+    async getOwnerUid(villageId) {
+      const snap = await db.collection("villageSecrets").doc(villageId).get();
+      return (snap.data()?.ownerUid as string | null | undefined) ?? null;
+    },
+
+    async setOwnerUid(villageId, ownerUid) {
+      await db.collection("villageSecrets").doc(villageId).update({ ownerUid });
+    },
+
+    async listVillagesByOwner(ownerUid) {
+      const secrets = await db
+        .collection("villageSecrets")
+        .where("ownerUid", "==", ownerUid)
+        .limit(50)
+        .get();
+      if (secrets.empty) return [];
+      const snaps = await db.getAll(...secrets.docs.map((d) => villages.doc(d.id)));
+      return snaps
+        .filter((s) => s.exists)
+        .map((s) => s.data() as Village)
+        .sort((a, b) => b.createdAt - a.createdAt);
     },
 
     async getVillage(villageId) {
