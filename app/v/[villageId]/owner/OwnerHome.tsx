@@ -4,7 +4,8 @@ import { CopyField } from "@/app/_components/CopyField";
 import { GoogleLoginButton } from "@/app/_components/GoogleLoginButton";
 import { LinkAccountCard } from "@/app/_components/LinkAccountCard";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
-import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
+import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { newResidentsSinceReport } from "@/lib/data";
 import { ACCOUNT_OWNER, joinPath, ownerPath } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
@@ -47,6 +48,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
   const count = village.residentCount;
   const remaining = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
   const unlocked = village.reportVersion > 0;
+  const newCount = newResidentsSinceReport(village);
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
@@ -88,10 +90,20 @@ export function OwnerHome({ villageId }: { villageId: string }) {
           </LinkButton>
           <LinkButton
             href={`/v/${village.id}/report`}
-            variant={remaining > 0 ? "secondary" : "primary"}
+            variant={remaining > 0 || newCount > 0 ? "secondary" : "primary"}
           >
-            {unlocked ? "리포트 보기" : "리포트 확인하기"}
+            {unlocked ? `리포트 보기 (v${village.reportVersion})` : "리포트 확인하기"}
           </LinkButton>
+          {newCount > 0 && (
+            <>
+              <p className="mt-1 text-sm font-semibold text-amber-800 break-keep">
+                지난 리포트 이후 새 주민 {newCount}명! 모두의 답으로 리포트를 다시 받을 수 있어요.
+              </p>
+              <LinkButton href={`/v/${village.id}/unlock`}>
+                리포트 다시 받기 · {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원
+              </LinkButton>
+            </>
+          )}
         </div>
       </Card>
 

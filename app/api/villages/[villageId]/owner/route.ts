@@ -5,6 +5,7 @@ import {
   checkOwner,
   getReport,
   linkVillage,
+  listReportVersions,
   redeemCode,
   startCheckout,
 } from "@/lib/server/service";
@@ -17,7 +18,7 @@ export async function POST(
 ) {
   return respond(async () => {
     const { villageId } = await ctx.params;
-    const { action, ownerToken, idToken, code } = await readJson(request);
+    const { action, ownerToken, idToken, code, version } = await readJson(request);
     const cred = { ownerToken, idToken };
     switch (action) {
       case "verify":
@@ -27,7 +28,9 @@ export async function POST(
       case "redeem":
         return { village: await redeemCode(villageId, cred, code) };
       case "report":
-        return { report: await getReport(villageId, cred) };
+        return { report: await getReport(villageId, cred, version) };
+      case "reports":
+        return listReportVersions(villageId, cred);
       case "analyze":
         return { report: await analyzeReport(villageId, cred) };
       case "checkout":

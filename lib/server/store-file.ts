@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import type { Report, Resident, Village } from "@/lib/types";
-import { decidePaymentEvent, type Order } from "@/lib/payment/groble";
+import { decidePaymentEvent, type Order, targetVersionOf } from "@/lib/payment/groble";
 import {
   orderLookup,
   type PaymentEventRecord,
@@ -172,11 +172,12 @@ export function createFileStore(): Store {
       report.analysisMs = durationMs;
       save(data);
     },
-    async setSpecialParts(villageId, parts) {
+    async setLatestReport(villageId, latest) {
       const data = load();
       const village = data.villages[villageId];
       if (!village) return;
-      village.specialParts = parts;
+      village.specialParts = latest?.parts ?? null;
+      village.reportResidentCount = latest?.residentCount ?? null;
       save(data);
     },
     async createOrder(order) {
@@ -195,24 +196,36 @@ export function createFileStore(): Store {
         : lookup.by === "id"
           ? (data.orders[lookup.value] ?? null)
           : (Object.values(data.orders).find((o) => o.merchantUid === lookup.value) ?? null);
-      const otherPaid = order
+      const otherPaidSameVersion = order
         ? Object.values(data.orders).filter(
-            (o) => o.villageId === order.villageId && o.id !== order.id && o.status === "paid",
+            (o) =>
+              o.villageId === order.villageId &&
+              o.id !== order.id &&
+              o.status === "paid" &&
+              targetVersionOf(o) === targetVersionOf(order),
           ).length
         : 0;
+      const village = order ? data.villages[order.villageId] : undefined;
       const now = Date.now();
-      const decision = decidePaymentEvent(event, order, otherPaid, now);
+      const decision = decidePaymentEvent(
+        event,
+        order,
+        { villageReportVersion: village?.reportVersion ?? 0, otherPaidSameVersion },
+        now,
+      );
 
       if (order && decision.order) {
         data.orders[order.id] = { ...order, ...decision.order };
       }
-      const village = order ? data.villages[order.villageId] : undefined;
-      if (village && decision.reportVersion === 1) {
-        village.reportVersion = Math.max(village.reportVersion, 1);
-      }
-      if (village && decision.reportVersion === 0) {
-        village.reportVersion = 0;
-        village.specialParts = null;
+      if (village && decision.reportVersion !== undefined) {
+        const lowered = decision.reportVersion < village.reportVersion;
+        village.reportVersion = decision.reportVersion;
+        // 환불로 낮아지면 그 버전 리포트의 이장님으로 되돌린다 (v0 이면 지운다)
+        if (lowered) {
+          const previous = data.reports[reportKey(village.id, decision.reportVersion)];
+          village.specialParts = previous?.specialCharacter.parts ?? null;
+          village.reportResidentCount = previous?.residentCount ?? null;
+        }
       }
 
       const record: PaymentEventRecord = {

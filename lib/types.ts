@@ -34,6 +34,8 @@ export type Village = {
   reportVersion: number;
   /** 이장님(특별 캐릭터) 생김새. 리포트가 만들어지면 채워지고, 방문자도 마을에서 본다 */
   specialParts?: Parts | null;
+  /** 최신 리포트를 만들 때의 주민 수. 지금 주민 수와의 차이가 "지난 리포트 이후 새 주민" */
+  reportResidentCount?: number | null;
   createdAt: number;
 };
 

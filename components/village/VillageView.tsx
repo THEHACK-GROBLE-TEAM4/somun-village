@@ -9,7 +9,7 @@ import { Character } from "@/components/character/Character";
 import { SaveVillageStoryButton } from "@/components/share/StoryButtons";
 import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
-import { getVillage, listResidents, mayorHouseState } from "@/lib/data";
+import { getVillage, listResidents, mayorHouseState, newResidentsSinceReport } from "@/lib/data";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE, TAG_QUESTIONS } from "@/lib/survey/roles";
 import type { Resident, Village } from "@/lib/types";
@@ -161,7 +161,7 @@ export function VillageView({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col">
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
-          <p className="text-xs font-semibold text-amber-700">친구가 그린 나의 마을</p>
+          <p className="text-xs font-semibold text-amber-700">프렌빌 FRIENDVILL</p>
           <h1 className="text-xl font-bold">{village.ownerName}네 마을</h1>
         </div>
         <span className="rounded-full bg-white px-3 py-1 text-sm font-bold">주민 {count}명</span>
@@ -250,9 +250,16 @@ export function VillageView({ villageId }: { villageId: string }) {
         {mayor === "done" && (
           <>
             <p className="text-sm font-bold">이장님이 이사 왔어요</p>
-            <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
-              내 마을이면 리포트 보기 →
-            </Link>
+            {newResidentsSinceReport(village) > 0 ? (
+              <Link href={`/v/${villageId}/unlock`} className="text-sm font-bold text-amber-700">
+                지난 리포트 이후 새 주민 {newResidentsSinceReport(village)}명 · 내 마을이면 리포트 다시
+                받기 →
+              </Link>
+            ) : (
+              <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
+                내 마을이면 리포트 보기 →
+              </Link>
+            )}
           </>
         )}
       </section>

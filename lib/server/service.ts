@@ -17,7 +17,7 @@ import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
 import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
 import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
-import { getAdminApp, uidFromIdToken } from "./firebase-admin";
+import { adminConfigured, uidFromIdToken } from "./firebase-admin";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
 
@@ -75,7 +75,7 @@ export async function createVillage(
   // 마을은 구글 로그인한 주인만 만든다 (계정당 하나). 만든 마을은 그 계정에 바로 연결된다.
   // 서버에 Firebase 설정이 없는 로컬 개발에서만 로그인 없이 만들 수 있다.
   const ownerUid = await uidFromIdToken(idToken);
-  if (!ownerUid && getAdminApp()) {
+  if (!ownerUid && adminConfigured()) {
     throw new AppError("구글로 로그인하고 마을을 만들어 주세요.", 401);
   }
   const store = await getStore();
@@ -300,6 +300,7 @@ export async function redeemCode(
 export async function getReport(
   villageId: string,
   cred: OwnerCred,
+  versionInput?: unknown,
 ): Promise<Report | null> {
   await requireOwner(villageId, cred);
   const store = await getStore();
@@ -307,8 +308,17 @@ export async function getReport(
   if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
   if (village.reportVersion < 1) return null;
 
+  // 지난 버전: 저장된 것을 그대로 보여 준다 (새로 만들지 않는다)
+  const version = Number(versionInput);
+  if (Number.isInteger(version) && version >= 1 && version < village.reportVersion) {
+    const old = await store.getReport(villageId, version);
+    return old ? normalizeReport(old) : null;
+  }
+
   let report = await store.getReport(villageId, village.reportVersion);
+  let created = false;
   if (!report) {
+    // 새 버전(첫 리포트 또는 재분석)은 그때까지 쌓인 응답 전체로 처음부터 만든다
     const [residents, privates] = await Promise.all([
       store.listResidents(villageId),
       store.listResidentPrivates(villageId),
@@ -326,11 +336,44 @@ export async function getReport(
     // LLM 키가 없으면 분석을 쓸 수 없으니 처음부터 기본 리포트로 둔다
     if (!llmEnabled()) built.analysisStatus = "failed";
     report = await store.saveReportOnce(built);
+    created = true;
   }
-  if (!village.specialParts) {
-    await store.setSpecialParts(villageId, report.specialCharacter.parts);
+  // 마을 공개 정보(이장님 생김새, 리포트 때 주민 수)를 최신 버전에 맞춘다
+  if (created || !village.specialParts || village.reportResidentCount == null) {
+    await store.setLatestReport(villageId, {
+      parts: report.specialCharacter.parts,
+      residentCount: report.residentCount,
+    });
   }
   return normalizeReport(report);
+}
+
+/** 열린 리포트 버전 목록 (최신이 먼저). 아직 만들지 않은 최신 버전은 빠질 수 있다 */
+export async function listReportVersions(
+  villageId: string,
+  cred: OwnerCred,
+): Promise<{
+  versions: { version: number; residentCount: number; createdAt: number; title: string | null }[];
+}> {
+  await requireOwner(villageId, cred);
+  const store = await getStore();
+  const village = await store.getVillage(villageId);
+  if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
+  const versions = await Promise.all(
+    Array.from({ length: village.reportVersion }, (_, i) => village.reportVersion - i).map(
+      (v) => store.getReport(villageId, v),
+    ),
+  );
+  return {
+    versions: versions
+      .filter((r): r is Report => r !== null)
+      .map((r) => ({
+        version: r.version,
+        residentCount: r.residentCount,
+        createdAt: r.createdAt,
+        title: r.analysis?.title ?? null,
+      })),
+  };
 }
 
 /** 예전 모양으로 저장된 리포트를 지금 모양으로 맞춘다 */
@@ -454,9 +497,19 @@ export async function startCheckout(
   const store = await getStore();
   const village = await store.getVillage(villageId);
   if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
-  if (village.reportVersion > 0) throw new AppError("이미 리포트를 열었어요.");
-  if (village.residentCount < MIN_RESIDENTS_FOR_REPORT) {
-    throw new AppError(`주민이 ${MIN_RESIDENTS_FOR_REPORT}명 모이면 열 수 있어요.`);
+  // 같은 결제창 하나로 첫 리포트(v1)와 재분석(v2, v3, …)을 받는다
+  let targetVersion = 1;
+  if (village.reportVersion === 0) {
+    if (village.residentCount < MIN_RESIDENTS_FOR_REPORT) {
+      throw new AppError(`주민이 ${MIN_RESIDENTS_FOR_REPORT}명 모이면 열 수 있어요.`);
+    }
+  } else {
+    const latest = await store.getReport(villageId, village.reportVersion);
+    if (!latest) throw new AppError("먼저 지금 리포트를 열어 주세요.");
+    if (village.residentCount <= latest.residentCount) {
+      throw new AppError("지난 리포트 이후 새 주민이 들어오면 리포트를 다시 받을 수 있어요.");
+    }
+    targetVersion = village.reportVersion + 1;
   }
 
   const order: Order = {
@@ -468,6 +521,7 @@ export async function startCheckout(
     merchantUid: null,
     createdAt: Date.now(),
     paidAt: null,
+    targetVersion,
   };
   const url = checkoutUrl(link, order.id);
   if (!url) {

@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
 import { SpecialCard } from "@/components/character/SpecialCard";
-import { analyzeReport, getReport } from "@/lib/data";
+import {
+  analyzeReport,
+  getReport,
+  listReportVersions,
+  type ReportVersionInfo,
+} from "@/lib/data";
 import type { Report } from "@/lib/types";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 import { ReportView } from "./ReportView";
@@ -18,17 +23,99 @@ type ReportState =
 const POLL_MS = 4000;
 const POLL_LIMIT_MS = 120_000;
 
+/** 지난 버전 목록과 "다시 받기" 안내 (리포트 위쪽) */
+function ReportVersionsBar({
+  villageId,
+  versions,
+  selected,
+  onSelect,
+  newCount,
+}: {
+  villageId: string;
+  versions: ReportVersionInfo[];
+  selected: number;
+  onSelect: (version: number) => void;
+  newCount: number;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {newCount > 0 && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-amber-50 p-4">
+          <p className="text-sm font-semibold break-keep">
+            지난 리포트 이후 새 주민 {newCount}명이 입주했어요
+          </p>
+          <LinkButton href={`/v/${villageId}/unlock`}>
+            리포트 다시 받기 · {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원
+          </LinkButton>
+        </div>
+      )}
+      {versions.length > 1 && (
+        <nav aria-label="리포트 버전" className="flex gap-2 overflow-x-auto pb-1">
+          {versions.map((v) => (
+            <button
+              key={v.version}
+              onClick={() => onSelect(v.version)}
+              aria-current={v.version === selected ? "page" : undefined}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${
+                v.version === selected
+                  ? "bg-emerald-600 text-white"
+                  : "border border-stone-300 bg-white text-stone-700"
+              }`}
+            >
+              v{v.version} · {v.residentCount}명
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 function UnlockedReport({
   villageId,
   ownerName,
   ownerToken,
+  residentCount,
 }: {
   villageId: string;
   ownerName: string;
   ownerToken: string;
+  /** 지금 마을 주민 수. 최신 리포트의 주민 수와 비교해 "새 주민 N명"을 계산한다 */
+  residentCount: number;
 }) {
   const [state, setState] = useState<ReportState>({ status: "loading" });
   const [retrying, setRetrying] = useState(false);
+  const [versions, setVersions] = useState<ReportVersionInfo[]>([]);
+  /** 보고 있는 지난 버전 (null 이면 최신) */
+  const [older, setOlder] = useState<{ version: number; report: Report | null } | null>(null);
+
+  const latestReady =
+    state.status === "ready" && state.report !== null && state.report.analysisStatus !== "pending";
+  useEffect(() => {
+    if (!latestReady) return;
+    let cancelled = false;
+    listReportVersions(villageId, ownerToken).then(
+      (list) => {
+        if (!cancelled) setVersions(list);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [latestReady, villageId, ownerToken]);
+
+  async function select(version: number) {
+    const latest = state.status === "ready" ? state.report?.version : undefined;
+    if (version === latest) return setOlder(null);
+    setOlder({ version, report: null });
+    try {
+      const report = await getReport(villageId, ownerToken, version);
+      setOlder({ version, report });
+    } catch {
+      setOlder(null);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -88,6 +175,25 @@ function UnlockedReport({
   if (state.report.analysisStatus === "pending") {
     return <WritingReport ownerName={ownerName} report={state.report} />;
   }
+  // 방금 새 버전이 만들어졌을 수 있어서, 마을 정보가 아니라 불러온 최신 리포트의 주민 수로 계산한다
+  const newCount = Math.max(0, residentCount - state.report.residentCount);
+  const bar = (
+    <ReportVersionsBar
+      villageId={villageId}
+      versions={versions}
+      selected={older?.version ?? state.report.version}
+      onSelect={select}
+      newCount={newCount}
+    />
+  );
+  if (older) {
+    if (!older.report) {
+      return <CenterMessage>v{older.version} 리포트를 불러오는 중…</CenterMessage>;
+    }
+    return (
+      <ReportView report={older.report} ownerName={ownerName} villageId={villageId} top={bar} />
+    );
+  }
   return (
     <ReportView
       report={state.report}
@@ -95,6 +201,7 @@ function UnlockedReport({
       villageId={villageId}
       onRetry={retry}
       retrying={retrying}
+      top={bar}
     />
   );
 }
@@ -156,6 +263,7 @@ export function ReportGate({ villageId }: { villageId: string }) {
         villageId={village.id}
         ownerName={village.ownerName}
         ownerToken={ownerToken}
+        residentCount={village.residentCount}
       />
     );
   }

@@ -23,6 +23,22 @@ export type Order = {
   merchantUid: string | null;
   createdAt: number;
   paidAt: number | null;
+  /**
+   * 이 결제로 여는 리포트 버전. 첫 리포트는 1, 재분석은 지난 버전 + 1.
+   * 같은 결제창(같은 금액) 하나로 첫 리포트와 재분석을 모두 받는다. 예전 주문에는 없어서 1로 본다.
+   */
+  targetVersion?: number;
+};
+
+/** 주문이 여는 리포트 버전 (예전 주문은 1) */
+export const targetVersionOf = (order: Pick<Order, "targetVersion">) => order.targetVersion ?? 1;
+
+/** 결제 반영에 필요한 마을 상태 */
+export type PaymentContext = {
+  /** 지금 열려 있는 리포트 버전 (0이면 잠김) */
+  villageReportVersion: number;
+  /** 같은 마을에서 같은 버전을 연 다른 결제 완료 주문 수 (환불 뒤 다시 잠글지 정할 때) */
+  otherPaidSameVersion: number;
 };
 
 export type PaymentEventResult = "applied" | "duplicate" | "needs_review" | "ignored";
@@ -121,19 +137,18 @@ export type PaymentDecision = {
   note: string | null;
   /** 바꿀 주문 (없으면 그대로) */
   order?: Pick<Order, "status" | "merchantUid" | "paidAt">;
-  /** 마을 잠금을 바꿀 때: 1 = 열기, 0 = 다시 잠그기 */
-  reportVersion?: 0 | 1;
+  /** 마을의 리포트 버전을 이 값으로 바꾼다 (결제: 목표 버전으로 열기, 환불: 그 버전만 다시 잠그기) */
+  reportVersion?: number;
 };
 
 /**
  * 웹훅 하나를 어떻게 반영할지 정한다.
  * @param order 이 이벤트의 주문 (결제 완료는 ref, 환불은 merchantUid 로 찾은 것). 없으면 null
- * @param otherPaidOrders 같은 마을의 다른 결제 완료 주문 수 (환불 뒤 다시 잠글지 정할 때)
  */
 export function decidePaymentEvent(
   event: PaymentEvent,
   order: Order | null,
-  otherPaidOrders: number,
+  ctx: PaymentContext,
   now: number,
 ): PaymentDecision {
   const review = (note: string): PaymentDecision => ({ result: "needs_review", note });
@@ -155,12 +170,17 @@ export function decidePaymentEvent(
         `결제 금액(${event.amount ?? "?"}원)이 주문 금액(${order.amount}원)과 달라요.`,
       );
     }
-    return {
-      result: "applied",
-      note: null,
-      order: { status: "paid", merchantUid: event.merchantUid, paidAt: now },
-      reportVersion: 1,
-    };
+    const paid = { status: "paid" as const, merchantUid: event.merchantUid, paidAt: now };
+    const target = targetVersionOf(order);
+    // 같은 버전을 위한 결제창을 두 번 열어 둘 다 결제한 경우: 이미 열린 버전이라 올리지 않는다
+    if (ctx.villageReportVersion >= target) {
+      return {
+        result: "needs_review",
+        note: `리포트 v${target}이(가) 이미 열려 있는데 결제가 또 들어왔어요. 환불이 필요해요.`,
+        order: paid,
+      };
+    }
+    return { result: "applied", note: null, order: paid, reportVersion: target };
   }
 
   if (event.type === "payment.cancel_requested") {
@@ -176,13 +196,23 @@ export function decidePaymentEvent(
     if (order.status !== "paid") {
       return review(`${order.status} 상태인 주문의 환불이에요.`);
     }
-    return {
-      result: "applied",
-      note: null,
-      order: { status: "refunded", merchantUid: order.merchantUid, paidAt: order.paidAt },
-      // 같은 마을에 다른 결제가 남아 있으면 잠그지 않는다
-      ...(otherPaidOrders === 0 ? { reportVersion: 0 as const } : {}),
-    };
+    const refunded = { status: "refunded" as const, merchantUid: order.merchantUid, paidAt: order.paidAt };
+    const target = targetVersionOf(order);
+    // 같은 버전을 연 다른 결제가 남아 있으면 잠그지 않는다
+    if (ctx.otherPaidSameVersion > 0) return { result: "applied", note: null, order: refunded };
+    // 이 결제가 연 버전이 지금 최신이면 그 버전만 잠근다 (이전 버전은 그대로)
+    if (ctx.villageReportVersion === target) {
+      return { result: "applied", note: null, order: refunded, reportVersion: target - 1 };
+    }
+    // 그 뒤 버전이 이미 열려 있으면 자동으로 되돌리지 않는다
+    if (ctx.villageReportVersion > target) {
+      return {
+        result: "needs_review",
+        note: `v${target} 결제를 환불했는데 이미 v${ctx.villageReportVersion}까지 열려 있어요. 리포트는 그대로 두었어요.`,
+        order: refunded,
+      };
+    }
+    return { result: "applied", note: null, order: refunded };
   }
 
   return { result: "ignored", note: null };

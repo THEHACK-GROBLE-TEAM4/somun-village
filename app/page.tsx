@@ -1,4 +1,4 @@
-// 랜딩 (담당: A) — 서비스 소개, 마을 생성
+// 랜딩 (담당: A) — 프렌빌 워드마크, 서비스 소개, 로그인·마을 생성
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { HomeStart } from "./_components/HomeStart";
 
@@ -16,12 +16,13 @@ export default function LandingPage() {
   return (
     <main className="flex flex-1 flex-col gap-8 p-6 pt-12">
       <header className="flex flex-col gap-2 text-center">
-        <p className="text-sm font-semibold text-emerald-700">주민 모집 중</p>
-        <h1 className="text-3xl font-bold leading-tight">
-          친구가 그린
-          <br />
-          나의 마을
+        <h1 className="flex flex-col items-center leading-none">
+          <span className="text-4xl font-black tracking-tight text-emerald-700">프렌빌</span>
+          <span className="mt-1.5 text-xs font-bold tracking-[0.35em] text-emerald-700/70">
+            FRIENDVILL
+          </span>
         </h1>
+        <p className="mt-2 text-xl font-bold">친구가 그린 나의 마을</p>
         <p className="text-sm text-stone-600">
           친구들 눈에 나는 어떤 캐릭터일까?
         </p>

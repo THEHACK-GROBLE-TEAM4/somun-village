@@ -39,25 +39,33 @@ const LAST_CHECKOUT_KEY = "somun-village:lastCheckout";
 /** 결제 뒤 돌아온 화면(/paid)이 이 시간 안의 결제만 이어 준다 */
 const LAST_CHECKOUT_MAX_AGE_MS = 60 * 60 * 1000;
 
-/** 결제창으로 떠나기 전에 어느 마을을 결제하는지 남긴다 (그로블 결제 후 이동 페이지 /paid 가 읽는다) */
-export function saveLastCheckout(villageId: string) {
+/**
+ * 결제창으로 떠나기 전에 어느 마을을, 몇 번째 버전에서 결제하는지 남긴다 (그로블 결제 후 이동 페이지 /paid 가 읽는다).
+ * fromVersion: 결제 전 리포트 버전. 이보다 올라가면 결제가 반영된 것이다
+ */
+export function saveLastCheckout(villageId: string, fromVersion: number) {
   try {
     window.localStorage.setItem(
       LAST_CHECKOUT_KEY,
-      JSON.stringify({ villageId, at: Date.now() }),
+      JSON.stringify({ villageId, fromVersion, at: Date.now() }),
     );
   } catch {
     // 저장이 막힌 브라우저: /paid 에서 안내 문구를 보여 준다
   }
 }
 
-export function readLastCheckout(): string | null {
+export function readLastCheckout(): { villageId: string; fromVersion: number } | null {
   try {
     const raw = window.localStorage.getItem(LAST_CHECKOUT_KEY);
     if (!raw) return null;
-    const { villageId, at } = JSON.parse(raw) as { villageId?: unknown; at?: unknown };
+    const { villageId, fromVersion, at } = JSON.parse(raw) as {
+      villageId?: unknown;
+      fromVersion?: unknown;
+      at?: unknown;
+    };
     if (typeof villageId !== "string" || typeof at !== "number") return null;
-    return Date.now() - at < LAST_CHECKOUT_MAX_AGE_MS ? villageId : null;
+    if (Date.now() - at >= LAST_CHECKOUT_MAX_AGE_MS) return null;
+    return { villageId, fromVersion: typeof fromVersion === "number" ? fromVersion : 0 };
   } catch {
     return null;
   }

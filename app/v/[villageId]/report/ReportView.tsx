@@ -93,6 +93,7 @@ export function ReportView({
   villageId,
   onRetry,
   retrying = false,
+  top,
 }: {
   report: Report;
   ownerName: string;
@@ -100,6 +101,8 @@ export function ReportView({
   /** 분석이 실패했을 때 다시 쓰기 */
   onRetry?: () => void;
   retrying?: boolean;
+  /** 머리말 아래에 넣을 것 (버전 목록, 다시 받기 안내) */
+  top?: React.ReactNode;
 }) {
   const sc = report.specialCharacter;
   const analysis = report.analysisStatus === "ready" ? report.analysis : null;
@@ -113,6 +116,8 @@ export function ReportView({
         </p>
         <h1 className="text-2xl font-bold">친구 {report.residentCount}명이 본 나</h1>
       </header>
+
+      {top}
 
       <SpecialCard
         special={sc}

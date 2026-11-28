@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
-import { redeemCode, refreshVillage, startCheckout } from "@/lib/data";
+import {
+  newResidentsSinceReport,
+  redeemCode,
+  refreshVillage,
+  startCheckout,
+} from "@/lib/data";
 import { saveLastCheckout } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
@@ -14,36 +19,48 @@ const POLL_MS = 3000;
 
 const pendingKey = (villageId: string) => `somun-village:checkout:${villageId}`;
 
-function readPendingSince(villageId: string): number | null {
+/** 결제창으로 떠날 때 남긴 기록: 언제, 몇 번째 버전에서 결제했는지 */
+type Pending = { at: number; fromVersion: number };
+
+function readPending(villageId: string): Pending | null {
   try {
-    const value = Number(window.localStorage.getItem(pendingKey(villageId)));
-    return value && Date.now() - value < WAIT_MS ? value : null;
+    const raw = window.localStorage.getItem(pendingKey(villageId));
+    if (!raw) return null;
+    // 예전 기록은 시각 숫자만 있다 (첫 리포트 결제)
+    const parsed = JSON.parse(raw) as Pending | number;
+    const pending = typeof parsed === "number" ? { at: parsed, fromVersion: 0 } : parsed;
+    return Date.now() - pending.at < WAIT_MS ? pending : null;
   } catch {
     return null;
   }
 }
 
-function writePendingSince(villageId: string, value: number | null) {
+function writePending(villageId: string, pending: Pending | null) {
   try {
-    if (value) window.localStorage.setItem(pendingKey(villageId), String(value));
+    if (pending) window.localStorage.setItem(pendingKey(villageId), JSON.stringify(pending));
     else window.localStorage.removeItem(pendingKey(villageId));
   } catch {
     // 저장이 막힌 브라우저: 이 화면을 열어 둔 동안만 기다린다
   }
 }
 
-/** 결제창을 연 뒤 마을이 열릴 때까지 주기적으로 확인한다 */
-function useWaitForUnlock(villageId: string, waiting: boolean, onUnlocked: () => void) {
+/** 결제창을 연 뒤 리포트 버전이 올라갈 때까지 주기적으로 확인한다 */
+function useWaitForUnlock(
+  villageId: string,
+  pending: Pending | null,
+  onUnlocked: () => void,
+) {
+  const fromVersion = pending?.fromVersion ?? null;
   useEffect(() => {
-    if (!waiting) return;
+    if (fromVersion === null) return;
     let stopped = false;
     const check = async () => {
       if (stopped || document.visibilityState === "hidden") return;
       try {
         const village = await refreshVillage(villageId);
-        if (!stopped && village && village.reportVersion > 0) {
+        if (!stopped && village && village.reportVersion > fromVersion) {
           stopped = true;
-          writePendingSince(villageId, null);
+          writePending(villageId, null);
           onUnlocked();
         }
       } catch {
@@ -58,14 +75,19 @@ function useWaitForUnlock(villageId: string, waiting: boolean, onUnlocked: () =>
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [villageId, waiting, onUnlocked]);
+  }, [villageId, fromVersion, onUnlocked]);
 }
 
+/**
+ * 리포트 결제 화면. 같은 결제창(같은 가격) 하나로
+ * - 첫 리포트: 주민 5명이 모이면
+ * - 리포트 다시 받기(재분석): 지난 리포트 이후 새 주민이 1명 이상이면
+ */
 export function UnlockForm({ villageId }: { villageId: string }) {
   const router = useRouter();
   const { state } = useOwnerVillage(villageId);
-  const [waiting, setWaiting] = useState(() =>
-    typeof window === "undefined" ? false : readPendingSince(villageId) !== null,
+  const [pending, setPending] = useState<Pending | null>(() =>
+    typeof window === "undefined" ? null : readPending(villageId),
   );
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -78,7 +100,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
     () => router.replace(`/v/${villageId}/report`),
     [router, villageId],
   );
-  useWaitForUnlock(villageId, ready && waiting, goToReport);
+  useWaitForUnlock(villageId, ready ? pending : null, goToReport);
 
   if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
@@ -94,16 +116,23 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   if (!ownerToken) {
     return <CenterMessage>마을 주인만 리포트를 열 수 있어요.</CenterMessage>;
   }
-  if (village.reportVersion > 0) {
+
+  const again = village.reportVersion > 0;
+  const newCount = newResidentsSinceReport(village);
+  const waiting = pending !== null && village.reportVersion <= pending.fromVersion;
+
+  if (again && newCount < 1 && !waiting) {
     return (
       <CenterMessage
         action={<LinkButton href={`/v/${village.id}/report`}>리포트 보기</LinkButton>}
       >
-        이미 리포트를 열었어요.
+        지금 리포트가 최신이에요.
+        <br />
+        지난 리포트 이후 새 주민이 들어오면 리포트를 다시 받을 수 있어요.
       </CenterMessage>
     );
   }
-  if (village.residentCount < MIN_RESIDENTS_FOR_REPORT) {
+  if (!again && village.residentCount < MIN_RESIDENTS_FOR_REPORT) {
     return (
       <CenterMessage
         action={
@@ -124,9 +153,10 @@ export function UnlockForm({ villageId }: { villageId: string }) {
       const url = await startCheckout(village.id, ownerToken);
       // 같은 탭에서 결제창으로 간다. 결제가 끝나면 그로블이 /paid 로 돌려보내고,
       // /paid 가 여기 남긴 마을로 리포트를 연다. 뒤로 가기로 돌아와도 이 화면이 결제를 기다린다.
-      writePendingSince(village.id, Date.now());
-      saveLastCheckout(village.id);
-      setWaiting(true);
+      const next = { at: Date.now(), fromVersion: village.reportVersion };
+      writePending(village.id, next);
+      saveLastCheckout(village.id, village.reportVersion);
+      setPending(next);
       window.location.href = url;
     } catch (e) {
       setPayError((e as Error).message);
@@ -141,7 +171,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
     setError(null);
     const result = await redeemCode(village.id, ownerToken, code);
     if (result.ok) {
-      writePendingSince(village.id, null);
+      writePending(village.id, null);
       goToReport();
     } else {
       setError(result.reason);
@@ -155,17 +185,23 @@ export function UnlockForm({ villageId }: { villageId: string }) {
         <p className="text-sm font-semibold text-emerald-700">
           {village.ownerName}네 마을
         </p>
-        <h1 className="text-2xl font-bold">리포트 열기</h1>
+        <h1 className="text-2xl font-bold">
+          {again ? `리포트 다시 받기 (v${village.reportVersion + 1})` : "리포트 열기"}
+        </h1>
       </header>
 
       <Card>
-        <p className="text-sm text-stone-600">리포트 + 특별 캐릭터</p>
+        <p className="text-sm text-stone-600">
+          {again ? "새 리포트 + 진화한 특별 캐릭터" : "리포트 + 특별 캐릭터"}
+        </p>
         <p className="mt-1 text-3xl font-bold">
           {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}
           <span className="text-base font-medium text-stone-500">원</span>
         </p>
-        <p className="mt-2 mb-4 text-sm text-stone-600">
-          그로블 결제창에서 결제하면 리포트가 자동으로 열려요.
+        <p className="mt-2 mb-4 text-sm text-stone-600 break-keep">
+          {again
+            ? `지난 리포트 이후 새 주민 ${newCount}명. 친구 ${village.residentCount}명의 답 전체로 리포트를 처음부터 새로 써요. 지난 리포트는 그대로 남아요.`
+            : "그로블 결제창에서 결제하면 리포트가 자동으로 열려요."}
         </p>
         {payError && (
           <p role="alert" className="mb-3 text-sm text-red-600">
@@ -182,34 +218,36 @@ export function UnlockForm({ villageId }: { villageId: string }) {
         )}
       </Card>
 
-      <details className="rounded-3xl border border-stone-200 bg-white p-5">
-        <summary className="cursor-pointer text-sm font-medium text-stone-700">
-          운영자에게 받은 코드가 있나요?
-        </summary>
-        <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
-          <label className="sr-only" htmlFor="unlock-code">
-            잠금 해제 코드
-          </label>
-          <input
-            id="unlock-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            maxLength={40}
-            placeholder="잠금 해제 코드"
-            autoCapitalize="characters"
-            autoComplete="off"
-            className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-emerald-600"
-          />
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <Button type="submit" variant="secondary" disabled={busy || !code.trim()}>
-            {busy ? "확인하는 중…" : "코드로 열기"}
-          </Button>
-        </form>
-      </details>
+      {!again && (
+        <details className="rounded-3xl border border-stone-200 bg-white p-5">
+          <summary className="cursor-pointer text-sm font-medium text-stone-700">
+            운영자에게 받은 코드가 있나요?
+          </summary>
+          <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
+            <label className="sr-only" htmlFor="unlock-code">
+              잠금 해제 코드
+            </label>
+            <input
+              id="unlock-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              maxLength={40}
+              placeholder="잠금 해제 코드"
+              autoCapitalize="characters"
+              autoComplete="off"
+              className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-emerald-600"
+            />
+            {error && (
+              <p role="alert" className="text-sm text-red-600">
+                {error}
+              </p>
+            )}
+            <Button type="submit" variant="secondary" disabled={busy || !code.trim()}>
+              {busy ? "확인하는 중…" : "코드로 열기"}
+            </Button>
+          </form>
+        </details>
+      )}
     </main>
   );
 }
