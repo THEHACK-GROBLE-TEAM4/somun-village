@@ -9,11 +9,9 @@ import type {
   Domain,
   Parts,
   QuestionId,
-  Rarity,
   Report,
   SplitQuestion,
 } from "../types.ts";
-import { RARITY_THRESHOLDS } from "../constants.ts";
 
 /** 집계에 필요한 주민 정보 (입주 순으로 넘긴다) */
 export type ReportInput = {
@@ -75,13 +73,6 @@ function modeOf(counts: Map<string, number>): string | null {
     }
   }
   return best;
-}
-
-export function rarityOf(overallMatch: number): Rarity {
-  if (overallMatch >= RARITY_THRESHOLDS.legendary) return "legendary";
-  if (overallMatch >= RARITY_THRESHOLDS.epic) return "epic";
-  if (overallMatch >= RARITY_THRESHOLDS.rare) return "rare";
-  return "common";
 }
 
 export function buildReport(
@@ -179,7 +170,6 @@ export function buildReport(
       keyword2027: modeAnswer("q19"),
       domainMatch,
       overallMatch,
-      rarity: rarityOf(overallMatch),
     },
     stats,
     firstImpression: { before: modeAnswer("q1"), after: modeAnswer("q2") },

@@ -5,15 +5,12 @@
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
  */
 import { optionLabel } from "@/lib/survey/questions";
-import type { ChoiceId, Domain, QuestionId, Rarity, SpecialCharacter } from "@/lib/types";
+import type { ChoiceId, Domain, QuestionId, SpecialCharacter } from "@/lib/types";
 import { Character } from "./Character";
 
-export const RARITY_INFO: Record<Rarity, { label: string; badge: string; frame: string }> = {
-  common: { label: "일반", badge: "bg-stone-500", frame: "from-stone-100 to-stone-200" },
-  rare: { label: "희귀", badge: "bg-sky-500", frame: "from-sky-100 to-sky-200" },
-  epic: { label: "영웅", badge: "bg-violet-500", frame: "from-violet-100 to-fuchsia-200" },
-  legendary: { label: "전설", badge: "bg-amber-500", frame: "from-amber-100 to-orange-200" },
-};
+/** 카드 테두리·배지 색 (등급 없이 한 가지) */
+const CARD_FRAME = "from-amber-100 to-orange-200";
+const CARD_BADGE = "bg-amber-500";
 
 const DOMAINS: { id: Domain; label: string }[] = [
   { id: "image", label: "첫인상과 이미지" },
@@ -57,19 +54,18 @@ export function SpecialCard({
   title?: string | null;
 }) {
   const showLocked = locked || !special;
-  const rarity = special ? RARITY_INFO[special.rarity] : RARITY_INFO.common;
 
   return (
     <article
       className={`relative flex w-full flex-col items-center gap-3 overflow-hidden rounded-3xl border-4 border-white bg-gradient-to-b p-5 shadow-md ${
-        showLocked ? "from-stone-200 to-stone-300" : rarity.frame
+        showLocked ? "from-stone-200 to-stone-300" : CARD_FRAME
       }`}
     >
       <div className="flex w-full items-center justify-between text-xs font-bold">
         <span className="rounded-full bg-white/80 px-2.5 py-1">특별 캐릭터 v{version}</span>
         {!showLocked && special && (
-          <span className={`rounded-full px-2.5 py-1 text-white ${rarity.badge}`}>
-            {rarity.label} · 일치도 {pct(special.overallMatch)}
+          <span className={`rounded-full px-2.5 py-1 text-white ${CARD_BADGE}`}>
+            일치도 {pct(special.overallMatch)}
           </span>
         )}
       </div>

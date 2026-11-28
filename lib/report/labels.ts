@@ -2,7 +2,7 @@
  * 리포트에서 id → 문구로 바꾸는 곳. 문항·선택지 문구는 B의 문항 정의(lib/survey/questions.ts)가 기준이다.
  */
 import { getQuestion, optionLabel } from "@/lib/survey/questions";
-import type { ChoiceId, Domain, QuestionId, Rarity } from "@/lib/types";
+import type { ChoiceId, Domain, QuestionId } from "@/lib/types";
 
 /** 문항 문구. 모르는 id면 "Q1" 처럼 */
 export function questionText(questionId: QuestionId): string {
@@ -19,13 +19,6 @@ export const DOMAIN_LABEL: Record<Domain, string> = {
   personality: "성격",
   year2026: "2026년의 나",
   relation: "관계",
-};
-
-export const RARITY_LABEL: Record<Rarity, string> = {
-  common: "일반",
-  rare: "희귀",
-  epic: "영웅",
-  legendary: "전설",
 };
 
 /**

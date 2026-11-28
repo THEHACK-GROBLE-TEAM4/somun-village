@@ -83,8 +83,6 @@ export type CharacterText = {
 /** 이장님 집 상태: 평소 / 5명 달성 후 공사 중 / 결제 후 완공 */
 export type MayorHouseState = "empty" | "building" | "done";
 
-export type Rarity = "common" | "rare" | "epic" | "legendary";
-
 /** 설문 영역 (기획서 "설문 설계 > 구성") */
 export type Domain = "image" | "personality" | "year2026" | "relation";
 
@@ -111,7 +109,6 @@ export type SpecialCharacter = {
   domainMatch: Record<Domain, number>;
   /** 전체 일치도 0~1 */
   overallMatch: number;
-  rarity: Rarity;
 };
 
 /** 의견이 갈린 문항 */

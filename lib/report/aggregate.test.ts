@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
-import { buildReport, domainOf, rarityOf, type ReportInput } from "./aggregate.ts";
+import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
 
 const parts = (body: string, eyes = "round"): Parts => ({
   body,
@@ -126,7 +126,7 @@ test("의견이 갈린 문항 TOP 3: 최다 답 비율이 낮은 순, 답이 하
   assert.deepEqual(fiveSplit.splitQuestions.map((x) => x.questionId), ["q9"]);
 });
 
-test("일치도와 희귀도", () => {
+test("일치도", () => {
   const same = { q1: "cold", q2: "warm", q7: "leader", q13: "godlife", q18: "5min" };
   const all = buildReport(
     "v1",
@@ -141,7 +141,6 @@ test("일치도와 희귀도", () => {
     year2026: 1,
     relation: 1,
   });
-  assert.equal(all.specialCharacter.rarity, "legendary");
 
   const mixed = buildReport(
     "v1",
@@ -157,11 +156,6 @@ test("일치도와 희귀도", () => {
   assert.equal(mixed.specialCharacter.domainMatch.image, 0.5);
   assert.equal(mixed.specialCharacter.domainMatch.personality, 1);
   assert.equal(mixed.specialCharacter.domainMatch.relation, 0);
-
-  assert.equal(rarityOf(0.8), "legendary");
-  assert.equal(rarityOf(0.65), "epic");
-  assert.equal(rarityOf(0.5), "rare");
-  assert.equal(rarityOf(0.49), "common");
 });
 
 test("주민이 없으면 빈 리포트", () => {
@@ -170,6 +164,5 @@ test("주민이 없으면 빈 리포트", () => {
   assert.deepEqual(report.stats, {});
   assert.deepEqual(report.splitQuestions, []);
   assert.equal(report.specialCharacter.overallMatch, 0);
-  assert.equal(report.specialCharacter.rarity, "common");
   assert.deepEqual(report.firstImpression, { before: null, after: null });
 });
