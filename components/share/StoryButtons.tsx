@@ -34,8 +34,8 @@ function useSaver() {
 
 const LABEL = {
   busy: "이미지 만드는 중…",
-  done: "저장했어요!",
-  error: "다시 시도해 주세요",
+  done: "저장됨",
+  error: "다시 눌러 주세요",
 } as const;
 
 export function SaveVillageStoryButton({
