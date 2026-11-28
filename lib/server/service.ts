@@ -17,6 +17,7 @@ import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
 import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
 import { analysisWithLlm, characterTextWithLlm, llmEnabled } from "./llm";
+import { uidFromIdToken } from "./firebase-admin";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
 
@@ -53,8 +54,12 @@ function text(value: unknown, max: number, label: string): string {
   return trimmed;
 }
 
+/** 마을 주인 확인 수단: 관리 링크의 토큰, 또는 구글 로그인 ID 토큰 (둘 중 하나만 맞으면 된다) */
+export type OwnerCred = { ownerToken?: unknown; idToken?: unknown };
+
 export async function createVillage(
   ownerNameInput: unknown,
+  idToken?: unknown,
 ): Promise<{ village: Village; ownerToken: string }> {
   const ownerName = text(ownerNameInput, 12, "닉네임");
   const village: Village = {
@@ -65,8 +70,10 @@ export async function createVillage(
     createdAt: Date.now(),
   };
   const ownerToken = randomId(24);
+  // 로그인한 상태로 만들면 그 계정에 바로 연결한다 (관리 링크도 그대로 쓸 수 있다)
+  const ownerUid = await uidFromIdToken(idToken);
   const store = await getStore();
-  await store.createVillage(village, hashToken(ownerToken));
+  await store.createVillage(village, hashToken(ownerToken), ownerUid);
   return { village, ownerToken };
 }
 
@@ -181,10 +188,7 @@ export async function addResident(
   return resident;
 }
 
-export async function isOwner(
-  villageId: string,
-  ownerToken: unknown,
-): Promise<boolean> {
+async function tokenMatches(villageId: string, ownerToken: unknown): Promise<boolean> {
   if (typeof ownerToken !== "string" || !ownerToken) return false;
   const store = await getStore();
   const expected = await store.getOwnerTokenHash(villageId);
@@ -194,18 +198,64 @@ export async function isOwner(
   return actual.length === wanted.length && timingSafeEqual(actual, wanted);
 }
 
-async function requireOwner(villageId: string, ownerToken: unknown) {
-  if (!(await isOwner(villageId, ownerToken))) {
+/**
+ * 주인인지 확인한다. byToken: 관리 링크 토큰이 맞음, byAccount: 로그인한 계정이 이 마을에 연결돼 있음,
+ * linked: 이 마을이 어떤 계정에든 연결돼 있음 ("내 계정에 연결" 버튼을 보여 줄지)
+ */
+export async function checkOwner(
+  villageId: string,
+  cred: OwnerCred,
+): Promise<{ ok: boolean; byToken: boolean; byAccount: boolean; linked: boolean }> {
+  const store = await getStore();
+  const [byToken, uid, ownerUid] = await Promise.all([
+    tokenMatches(villageId, cred.ownerToken),
+    uidFromIdToken(cred.idToken),
+    store.getOwnerUid(villageId),
+  ]);
+  const byAccount = Boolean(uid && ownerUid && uid === ownerUid);
+  return { ok: byToken || byAccount, byToken, byAccount, linked: Boolean(ownerUid) };
+}
+
+export async function isOwner(villageId: string, cred: OwnerCred): Promise<boolean> {
+  return (await checkOwner(villageId, cred)).ok;
+}
+
+async function requireOwner(villageId: string, cred: OwnerCred) {
+  if (!(await isOwner(villageId, cred))) {
     throw new AppError("마을 주인만 할 수 있어요.", 403);
   }
 }
 
+/** 관리 링크로 들어온 주인이 마을을 로그인한 구글 계정에 연결한다 */
+export async function linkVillage(villageId: string, cred: OwnerCred): Promise<{ linked: true }> {
+  if (!(await tokenMatches(villageId, cred.ownerToken))) {
+    throw new AppError("관리 링크로 들어온 마을만 연결할 수 있어요.", 403);
+  }
+  const uid = await uidFromIdToken(cred.idToken);
+  if (!uid) throw new AppError("구글 로그인을 다시 해 주세요.", 401);
+  const store = await getStore();
+  const current = await store.getOwnerUid(villageId);
+  if (current && current !== uid) {
+    throw new AppError("이미 다른 계정에 연결된 마을이에요.", 409);
+  }
+  if (!current) await store.setOwnerUid(villageId, uid);
+  return { linked: true };
+}
+
+/** 로그인한 계정에 연결된 마을 목록 */
+export async function myVillages(idToken: unknown): Promise<{ villages: Village[] }> {
+  const uid = await uidFromIdToken(idToken);
+  if (!uid) throw new AppError("구글 로그인을 다시 해 주세요.", 401);
+  const store = await getStore();
+  return { villages: await store.listVillagesByOwner(uid) };
+}
+
 export async function redeemCode(
   villageId: string,
-  ownerToken: unknown,
+  cred: OwnerCred,
   codeInput: unknown,
 ): Promise<Village> {
-  await requireOwner(villageId, ownerToken);
+  await requireOwner(villageId, cred);
   const code = text(codeInput, 40, "코드").toUpperCase();
   const store = await getStore();
   const village = await store.getVillage(villageId);
@@ -229,9 +279,9 @@ export async function redeemCode(
  */
 export async function getReport(
   villageId: string,
-  ownerToken: unknown,
+  cred: OwnerCred,
 ): Promise<Report | null> {
-  await requireOwner(villageId, ownerToken);
+  await requireOwner(villageId, cred);
   const store = await getStore();
   const village = await store.getVillage(villageId);
   if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
@@ -274,6 +324,8 @@ function normalizeReport(report: Report): Report {
     analysisStatus: report.analysisStatus ?? (report.analysis ? "ready" : "pending"),
     analysis: report.analysis ?? null,
     analysisStartedAt: report.analysisStartedAt ?? null,
+    analysisFinishedAt: report.analysisFinishedAt ?? null,
+    analysisMs: report.analysisMs ?? null,
   };
 }
 
@@ -286,16 +338,16 @@ const ANALYSIS_STALE_MS = 90_000;
  */
 export async function analyzeReport(
   villageId: string,
-  ownerToken: unknown,
+  cred: OwnerCred,
 ): Promise<Report | null> {
-  const report = await getReport(villageId, ownerToken);
+  const report = await getReport(villageId, cred);
   if (!report || report.analysisStatus === "ready") return report;
 
   const store = await getStore();
   if (!llmEnabled()) {
     // 키가 없으면 쓸 수 없다. 기다리지 않게 실패로 표시해 기본 리포트를 보여 준다
     if (report.analysisStatus === "pending") {
-      await store.saveAnalysis(villageId, report.version, null);
+      await store.saveAnalysis(villageId, report.version, null, null);
     }
     return { ...report, analysisStatus: "failed" };
   }
@@ -309,13 +361,18 @@ export async function analyzeReport(
 
   const village = await store.getVillage(villageId);
   const ownerName = village?.ownerName ?? "마을 주인";
+  const started = Date.now();
   const analysis = await analysisWithLlm(ownerName, analysisInput(report, ownerName));
-  await store.saveAnalysis(villageId, report.version, analysis);
+  const analysisMs = Date.now() - started;
+  console.log(`[report] ${villageId} v${report.version} 분석 ${analysis ? "완료" : "실패"} ${analysisMs}ms`);
+  await store.saveAnalysis(villageId, report.version, analysis, analysisMs);
   return {
     ...report,
     analysis,
     analysisStatus: analysis ? "ready" : "failed",
     analysisStartedAt: null,
+    analysisFinishedAt: started + analysisMs,
+    analysisMs,
   };
 }
 
@@ -368,9 +425,9 @@ function analysisInput(report: Report, ownerName: string): Record<string, unknow
  */
 export async function startCheckout(
   villageId: string,
-  ownerToken: unknown,
+  cred: OwnerCred,
 ): Promise<{ url: string }> {
-  await requireOwner(villageId, ownerToken);
+  await requireOwner(villageId, cred);
   const link = process.env.GROBLE_CHECKOUT_URL?.trim();
   if (!link) throw new AppError("결제를 준비하고 있어요. 잠시 후 다시 시도해 주세요.", 503);
 

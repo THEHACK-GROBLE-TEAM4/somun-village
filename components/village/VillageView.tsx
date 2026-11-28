@@ -19,6 +19,21 @@ import "./village.css";
 
 type Loaded = { village: Village; residents: Resident[] };
 
+/** 이장님 말풍선 키 (주민 id 와 겹치지 않는 값) */
+const MAYOR_ID = "__mayor__";
+/** 2초마다 이장님이 인사할 확률 */
+const MAYOR_CHAT_CHANCE = 0.25;
+
+function mayorLines(ownerName: string): string[] {
+  return [
+    "우리 마을 어때?",
+    "다들 잘 지내지?",
+    `${ownerName}네 마을에 온 걸 환영해!`,
+    "오늘도 산책 나왔어",
+    "주민 여러분 반가워요!",
+  ];
+}
+
 /** 성격 태그 id → 글 (태그 문항 중 그 id를 가진 문항에서 찾는다) */
 function tagLabel(id: string) {
   for (const q of TAG_QUESTIONS) {
@@ -54,18 +69,53 @@ export function VillageView({ villageId }: { villageId: string }) {
 
   const residents = data && data !== "missing" ? data.residents : null;
 
-  // 말풍선: 타이머 하나로 2초마다 주민별 확률(Q5 단톡방)에 따라 한 명씩 말하게 한다
+  // 이장님 (특별 캐릭터): 결제해서 리포트가 만들어지면 이장님 집 주변 광장을 산책하며 인사한다
+  const mayorWalker = useMemo((): Placed | null => {
+    if (!data || data === "missing") return null;
+    const { village } = data;
+    if (mayorHouseState(village) !== "done" || !village.specialParts) return null;
+    return {
+      resident: {
+        id: MAYOR_ID,
+        villageId: village.id,
+        parts: village.specialParts,
+        name: `${village.ownerName} 이장님`,
+        intro: "",
+        lines: mayorLines(village.ownerName),
+        title: "",
+        tags: [],
+        scene: null,
+        chatStyle: "",
+        closeness: "",
+        nickname: null,
+        createdAt: 0,
+      },
+      // 집 바로 앞 광장에서 시작해 그 주변을 거닌다
+      home: { x: MAYOR_SPOT.x + 12, y: MAYOR_SPOT.y + 6 },
+      hasHouse: false,
+    };
+  }, [data]);
+
+  // 말풍선: 타이머 하나로 2초마다 주민별 확률(Q5 단톡방)에 따라 한 명씩 말하게 한다. 이장님은 고정 확률로 인사
   useEffect(() => {
-    if (!residents?.length) return;
+    if (!residents?.length && !mayorWalker) return;
     const timer = setInterval(() => {
-      const speakers = residents.filter((r) => r.lines.length && Math.random() < chatChance(r.chatStyle));
+      const speakers = (residents ?? []).filter((r) => r.lines.length && Math.random() < chatChance(r.chatStyle));
+      if (mayorWalker && Math.random() < MAYOR_CHAT_CHANCE) speakers.push(mayorWalker.resident);
       if (!speakers.length) return;
       const r = speakers[Math.floor(Math.random() * speakers.length)];
       const text = r.lines[Math.floor(Math.random() * r.lines.length)];
       setBubbles((b) => ({ ...b, [r.id]: { text, key: Date.now() } }));
     }, 2000);
     return () => clearInterval(timer);
-  }, [residents]);
+  }, [residents, mayorWalker]);
+
+  const greetMayor = () => {
+    if (!mayorWalker) return;
+    const lines = mayorWalker.resident.lines;
+    const text = lines[Math.floor(Math.random() * lines.length)];
+    setBubbles((b) => ({ ...b, [MAYOR_ID]: { text, key: Date.now() } }));
+  };
 
   const layout = useMemo(() => (residents ? placeResidents(residents) : null), [residents]);
 
@@ -136,13 +186,6 @@ export function VillageView({ villageId }: { villageId: string }) {
           </div>
         </Abs>
 
-        {/* 이장님 (특별 캐릭터): 결제해서 리포트가 만들어지면 집 앞에 선다 */}
-        {mayor === "done" && village.specialParts && (
-          <Abs x={MAYOR_SPOT.x + 13} y={MAYOR_SPOT.y + 4} z={Math.round(MAYOR_SPOT.y) + 2}>
-            <Character parts={village.specialParts} size={62} crown title={`${village.ownerName} 이장님`} />
-          </Abs>
-        )}
-
         {count === 0 && (
           <Abs x={50} y={70} z={60}>
             <RecruitSign />
@@ -168,6 +211,16 @@ export function VillageView({ villageId }: { villageId: string }) {
             onTap={() => setSelected(p.resident)}
           />
         ))}
+
+        {mayorWalker && (
+          <Walker
+            placed={mayorWalker}
+            arriving={false}
+            bubble={bubbles[MAYOR_ID]}
+            onTap={greetMayor}
+            crown
+          />
+        )}
       </div>
 
       {/* 리포트까지 남은 인원 */}
@@ -241,11 +294,14 @@ function Walker({
   arriving,
   bubble,
   onTap,
+  crown = false,
 }: {
   placed: Placed;
   arriving: boolean;
   bubble?: { text: string; key: number };
   onTap: () => void;
+  /** 이장님 (특별 캐릭터) */
+  crown?: boolean;
 }) {
   const { resident, home } = placed;
   // 집 앞에서 시작해 주변을 랜덤하게 거닌다 (id로 정해져서 늘 같은 경로)
@@ -271,7 +327,7 @@ function Walker({
       <div className="vl-walker" style={motion}>
         <button
           onClick={onTap}
-          aria-label={`${resident.name} 프로필 보기`}
+          aria-label={crown ? `${resident.name}에게 인사하기` : `${resident.name} 프로필 보기`}
           className={`relative block -translate-x-1/2 -translate-y-full ${arriving ? "vl-arrive" : ""}`}
         >
           {bubble && (
@@ -283,7 +339,7 @@ function Walker({
             </span>
           )}
           <span className="vl-bob block">
-            <Character parts={resident.parts} size={60} title={resident.name} />
+            <Character parts={resident.parts} size={crown ? 68 : 60} crown={crown} title={resident.name} />
           </span>
           <span className="absolute top-full left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-1.5 text-[9px] font-bold whitespace-nowrap">
             {resident.name}

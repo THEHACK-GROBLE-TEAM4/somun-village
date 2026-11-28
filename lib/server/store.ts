@@ -29,9 +29,20 @@ export type RedeemResult = "ok" | "invalid" | "used";
  * - 로컬 파일 (.data/store.json, 개발용)
  */
 export interface Store {
-  createVillage(village: Village, ownerTokenHash: string): Promise<void>;
+  /** ownerUid: 구글 로그인한 주인이면 그 uid (비공개 문서에 둔다) */
+  createVillage(
+    village: Village,
+    ownerTokenHash: string,
+    ownerUid: string | null,
+  ): Promise<void>;
   getVillage(villageId: string): Promise<Village | null>;
   getOwnerTokenHash(villageId: string): Promise<string | null>;
+  /** 마을에 연결된 구글 계정 uid. 없으면 null */
+  getOwnerUid(villageId: string): Promise<string | null>;
+  /** 마을을 구글 계정에 연결한다 */
+  setOwnerUid(villageId: string, ownerUid: string): Promise<void>;
+  /** 이 계정에 연결된 마을 (새로 만든 순) */
+  listVillagesByOwner(ownerUid: string): Promise<Village[]>;
   listResidents(villageId: string): Promise<Resident[]>;
   /** 주민을 넣고 마을의 주민 수를 1 올린다. 마을이 없으면 false */
   addResident(resident: Resident, priv: ResidentPrivate): Promise<boolean>;
@@ -59,11 +70,12 @@ export interface Store {
     now: number,
     staleMs: number,
   ): Promise<boolean>;
-  /** 분석 본문을 저장한다. null 이면 실패(failed)로 표시 */
+  /** 분석 본문을 저장한다. null 이면 실패(failed)로 표시. durationMs 는 작성에 걸린 시간 */
   saveAnalysis(
     villageId: string,
     version: number,
     analysis: ReportAnalysis | null,
+    durationMs: number | null,
   ): Promise<void>;
   /** 이장님 생김새를 마을 공개 정보에 둔다 (방문자도 마을에서 본다). null 이면 지운다 */
   setSpecialParts(villageId: string, parts: Parts | null): Promise<void>;

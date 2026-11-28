@@ -4,6 +4,12 @@
  */
 const key = (villageId: string) => `somun-village:owner:${villageId}`;
 
+/**
+ * 관리 링크 토큰 없이 구글 로그인 계정으로만 주인일 때 ownerToken 자리에 넣는 값.
+ * 서버에서 토큰으로는 맞지 않고, 함께 보내는 로그인 토큰으로 주인이 확인된다.
+ */
+export const ACCOUNT_OWNER = "account";
+
 export function getOwnerToken(villageId: string): string | null {
   try {
     return window.localStorage.getItem(key(villageId));
@@ -28,6 +34,34 @@ export function readOwnerTokenFromHash(): string | null {
 
 export const ownerPath = (villageId: string, ownerToken: string) =>
   `/v/${villageId}/owner#k=${ownerToken}`;
+
+const LAST_CHECKOUT_KEY = "somun-village:lastCheckout";
+/** 결제 뒤 돌아온 화면(/paid)이 이 시간 안의 결제만 이어 준다 */
+const LAST_CHECKOUT_MAX_AGE_MS = 60 * 60 * 1000;
+
+/** 결제창으로 떠나기 전에 어느 마을을 결제하는지 남긴다 (그로블 결제 후 이동 페이지 /paid 가 읽는다) */
+export function saveLastCheckout(villageId: string) {
+  try {
+    window.localStorage.setItem(
+      LAST_CHECKOUT_KEY,
+      JSON.stringify({ villageId, at: Date.now() }),
+    );
+  } catch {
+    // 저장이 막힌 브라우저: /paid 에서 안내 문구를 보여 준다
+  }
+}
+
+export function readLastCheckout(): string | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_CHECKOUT_KEY);
+    if (!raw) return null;
+    const { villageId, at } = JSON.parse(raw) as { villageId?: unknown; at?: unknown };
+    if (typeof villageId !== "string" || typeof at !== "number") return null;
+    return Date.now() - at < LAST_CHECKOUT_MAX_AGE_MS ? villageId : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 친구에게 보내는 주민 모집 링크 (설문 시작 화면) */
 export const joinPath = (villageId: string) => `/v/${villageId}/join`;

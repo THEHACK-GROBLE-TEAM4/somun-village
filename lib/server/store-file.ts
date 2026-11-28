@@ -17,6 +17,8 @@ const DEV_CODE = "TEST";
 type Data = {
   villages: Record<string, Village>;
   ownerTokenHashes: Record<string, string>;
+  /** 마을 id → 연결된 구글 계정 uid */
+  ownerUids: Record<string, string>;
   residents: Resident[];
   privates: Record<string, ResidentPrivate>;
   usedCodes: Record<string, string>;
@@ -35,6 +37,7 @@ function load(): Data {
   const empty: Data = {
     villages: {},
     ownerTokenHashes: {},
+    ownerUids: {},
     residents: [],
     privates: {},
     usedCodes: {},
@@ -57,11 +60,28 @@ function save(data: Data) {
 /** 개발용 저장소. 서버 한 대에서 파일 하나를 읽고 쓴다. */
 export function createFileStore(): Store {
   return {
-    async createVillage(village, ownerTokenHash) {
+    async createVillage(village, ownerTokenHash, ownerUid) {
       const data = load();
       data.villages[village.id] = village;
       data.ownerTokenHashes[village.id] = ownerTokenHash;
+      if (ownerUid) data.ownerUids[village.id] = ownerUid;
       save(data);
+    },
+    async getOwnerUid(villageId) {
+      return load().ownerUids[villageId] ?? null;
+    },
+    async setOwnerUid(villageId, ownerUid) {
+      const data = load();
+      data.ownerUids[villageId] = ownerUid;
+      save(data);
+    },
+    async listVillagesByOwner(ownerUid) {
+      const data = load();
+      return Object.entries(data.ownerUids)
+        .filter(([, uid]) => uid === ownerUid)
+        .map(([id]) => data.villages[id])
+        .filter(Boolean)
+        .sort((a, b) => b.createdAt - a.createdAt);
     },
     async getVillage(villageId) {
       return load().villages[villageId] ?? null;
@@ -131,13 +151,15 @@ export function createFileStore(): Store {
       save(data);
       return true;
     },
-    async saveAnalysis(villageId, version, analysis) {
+    async saveAnalysis(villageId, version, analysis, durationMs) {
       const data = load();
       const report = data.reports[reportKey(villageId, version)];
       if (!report) return;
       report.analysis = analysis;
       report.analysisStatus = analysis ? "ready" : "failed";
       report.analysisStartedAt = null;
+      report.analysisFinishedAt = Date.now();
+      report.analysisMs = durationMs;
       save(data);
     },
     async setSpecialParts(villageId, parts) {

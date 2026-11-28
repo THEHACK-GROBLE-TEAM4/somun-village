@@ -143,8 +143,11 @@ export type Report = {
    */
   analysisStatus: "pending" | "ready" | "failed";
   analysis: ReportAnalysis | null;
-  /** 분석을 쓰기 시작한 시각 (두 요청이 동시에 쓰지 않도록) */
+  /** 분석을 쓰기 시작한 시각 (두 요청이 동시에 쓰지 않도록). 끝나면 null */
   analysisStartedAt: number | null;
+  /** 분석을 다 쓴(또는 실패한) 시각과 걸린 시간(ms) */
+  analysisFinishedAt: number | null;
+  analysisMs: number | null;
   createdAt: number;
 };
 
