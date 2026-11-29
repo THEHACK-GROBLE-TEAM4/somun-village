@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
 import { SpecialCard } from "@/components/character/SpecialCard";
+import { withCardStats } from "@/lib/report/card";
 import {
   analyzeReport,
   getReport,
@@ -40,7 +41,7 @@ function ReportVersionsBar({
   return (
     <div className="flex flex-col gap-3">
       {newCount > 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-amber-50 p-4">
+        <div className="flex flex-col gap-2 rounded-2xl bg-[#FFF4E6] p-4">
           <p className="text-sm font-semibold break-keep">
             지난 리포트 이후 새 주민 {newCount}명이 입주했어요
           </p>
@@ -58,8 +59,8 @@ function ReportVersionsBar({
               aria-current={v.version === selected ? "page" : undefined}
               className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${
                 v.version === selected
-                  ? "bg-emerald-600 text-white"
-                  : "border border-stone-300 bg-white text-stone-700"
+                  ? "bg-[#F08A24] text-white shadow-[0_2px_0_#C96A12]"
+                  : "border-2 border-[#EFE4D6] bg-white text-[#5A3E2B]"
               }`}
             >
               v{v.version} · {v.residentCount}명
@@ -226,7 +227,7 @@ function WritingReport({
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
       <SpecialCard
-        special={report.specialCharacter}
+        special={withCardStats(report)}
         ownerName={ownerName}
         residentCount={report.residentCount}
         version={report.version}
@@ -235,7 +236,7 @@ function WritingReport({
         <p className="font-semibold">
           친구 {report.residentCount}명의 답으로 {ownerName}님 리포트를 쓰고 있어요
         </p>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-[#7A6250]">
           {slow
             ? "생각보다 오래 걸리고 있어요. 잠시 후 이 화면을 다시 열어 주세요."
             : "1분 정도 걸려요. 이 화면을 열어 두면 다 쓰는 대로 보여 드려요."}
@@ -290,8 +291,8 @@ export function ReportGate({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">
-          {village.ownerName}네 마을
+        <p className="text-sm font-semibold text-[#C96A12]">
+          2026 연말 결산 · {village.ownerName}네 마을
         </p>
         <h1 className="text-2xl font-bold">친구들이 본 진짜 나</h1>
       </header>
@@ -301,7 +302,7 @@ export function ReportGate({ villageId }: { villageId: string }) {
         ownerName={village.ownerName}
         residentCount={Math.max(count, MIN_RESIDENTS_FOR_REPORT)}
       />
-      <p className="text-center text-sm text-stone-600">
+      <p className="text-center text-sm text-[#7A6250]">
         {remaining > 0
           ? `주민이 ${remaining}명 더 입주하면 열 수 있어요. (지금 ${count}명)`
           : "리포트를 열면 이장님이 마을 한가운데로 이사 와요."}
@@ -309,7 +310,7 @@ export function ReportGate({ villageId }: { villageId: string }) {
 
       <Card>
         <h2 className="font-semibold">리포트에 들어 있는 것</h2>
-        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-stone-700">
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-[#5A3E2B]">
           <li>친구들의 답을 모아 만든 특별 캐릭터 카드</li>
           <li>친구들 눈에 비친 나를 분석한 리포트: 첫인상과 지금, 일하는 방식, 감정과 관계, 친구마다 다르게 보이는 얼굴, 2026년</li>
           <li>강점과 성장 포인트, 2027년을 위한 제언</li>

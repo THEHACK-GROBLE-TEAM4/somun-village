@@ -80,7 +80,7 @@ function useWaitForUnlock(
 
 /**
  * 리포트 결제 화면. 같은 결제창(같은 가격) 하나로
- * - 첫 리포트: 주민 5명이 모이면
+ * - 첫 리포트: 주민이 MIN_RESIDENTS_FOR_REPORT(3)명 모이면
  * - 리포트 다시 받기(재분석): 지난 리포트 이후 새 주민이 1명 이상이면
  */
 export function UnlockForm({ villageId }: { villageId: string }) {
@@ -182,7 +182,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">
+        <p className="text-sm font-semibold text-[#C96A12]">
           {village.ownerName}네 마을
         </p>
         <h1 className="text-2xl font-bold">
@@ -191,14 +191,14 @@ export function UnlockForm({ villageId }: { villageId: string }) {
       </header>
 
       <Card>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-[#7A6250]">
           {again ? "새 리포트 + 진화한 특별 캐릭터" : "리포트 + 특별 캐릭터"}
         </p>
         <p className="mt-1 text-3xl font-bold">
           {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}
-          <span className="text-base font-medium text-stone-500">원</span>
+          <span className="text-base font-medium text-[#8A7360]">원</span>
         </p>
-        <p className="mt-2 mb-4 text-sm text-stone-600 break-keep">
+        <p className="mt-2 mb-4 text-sm text-[#7A6250] break-keep">
           {again
             ? `지난 리포트 이후 새 주민 ${newCount}명. 친구 ${village.residentCount}명의 답 전체로 리포트를 처음부터 새로 써요. 지난 리포트는 그대로 남아요.`
             : "그로블 결제창에서 결제하면 리포트가 자동으로 열려요."}
@@ -212,15 +212,15 @@ export function UnlockForm({ villageId }: { villageId: string }) {
           {paying ? "결제창 여는 중…" : waiting ? "결제창 다시 열기" : "그로블에서 결제하기"}
         </Button>
         {waiting && (
-          <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p role="status" className="mt-3 rounded-xl bg-[#FFF4E6] px-3 py-2 text-sm text-[#A0560E]">
             결제를 기다리고 있어요. 결제를 마치면 리포트로 넘어가요.
           </p>
         )}
       </Card>
 
       {!again && (
-        <details className="rounded-3xl border border-stone-200 bg-white p-5">
-          <summary className="cursor-pointer text-sm font-medium text-stone-700">
+        <details className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
+          <summary className="cursor-pointer text-sm font-medium text-[#5A3E2B]">
             운영자에게 받은 코드가 있나요?
           </summary>
           <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
@@ -235,7 +235,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
               placeholder="잠금 해제 코드"
               autoCapitalize="characters"
               autoComplete="off"
-              className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-emerald-600"
+              className="h-12 rounded-2xl border border-[#E3D6C5] bg-white px-4 text-base uppercase outline-none focus:border-[#F08A24]"
             />
             {error && (
               <p role="alert" className="text-sm text-red-600">

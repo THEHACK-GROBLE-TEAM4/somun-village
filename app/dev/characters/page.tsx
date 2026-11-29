@@ -34,7 +34,7 @@ export default function CharacterPreviewPage() {
 
       <section className="flex flex-col items-center gap-3 rounded-2xl bg-white/70 p-4">
         <Character parts={parts} size={220} animateParts bounce={bounce} />
-        <button className="rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white" onClick={() => setBounce(Date.now())}>
+        <button className="rounded-full bg-[#F08A24] px-3 py-1 text-xs font-bold text-white" onClick={() => setBounce(Date.now())}>
           완성 연출 보기
         </button>
         <div className="flex w-full flex-col gap-2 text-sm">

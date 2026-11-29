@@ -6,13 +6,16 @@
  */
 import type {
   Answers,
+  ConsensusQuestion,
   Domain,
+  MysteryQuestion,
   Parts,
   QuestionId,
   Report,
   SplitQuestion,
 } from "../types.ts";
 import { DOMAIN_OF, FREE_TEXT_QUESTIONS, ROLE } from "../survey/roles.ts";
+import { abilitiesFromStats, impressionFromStats } from "./card.ts";
 
 export { FREE_TEXT_QUESTIONS };
 
@@ -39,6 +42,88 @@ const DOMAINS: Domain[] = ["image", "personality", "year2026", "relation"];
  * 4:1(80%)처럼 거의 모인 문항은 빼서 "누구에겐 ~ 3명, 누구에겐 ~ 1명" 같은 어색한 문장을 막는다.
  */
 export const SPLIT_MAX_TOP_SHARE = 0.6;
+
+/**
+ * 특별 캐릭터 카드의 다른 칸에 이미 나오는 문항. "모두가 인정한 나"·"알쏭달쏭한 나" 후보에서 뺀다
+ * (같은 내용을 두 번 보여 주지 않으려고). 카드 칸이 바뀌면 여기만 고친다.
+ */
+export const CARD_SHOWN_QUESTIONS: readonly QuestionId[] = [
+  ROLE.keyword, // 칭호 앞부분
+  ROLE.award, // 칭호 뒷부분
+  ROLE.impression, // 첫인상 → 지금
+  ROLE.now,
+];
+
+/** "모두가 인정한 나"로 보여 줄 최소 비율. 8명 중 3명(0.375) 정도로는 "인정"이라고 하기 어렵다 */
+export const CONSENSUS_MIN_SHARE = 0.4;
+
+/** 카드 칸(인정한 나·알쏭달쏭·찰떡)에 넣을 최소 응답 수 */
+const CARD_MIN_ANSWERED = 2;
+
+const EPS = 1e-9;
+
+/** 문항 하나의 응답 정리: 많은 순(같은 수면 먼저 나온 순) */
+type Tally = {
+  id: QuestionId;
+  sorted: [choiceId: string, count: number][];
+  answered: number;
+};
+
+/** 모두가 인정한 나: 1등이 동점이 아닌 문항 중 최다 답 비율이 가장 높은 문항 */
+function pickConsensus(tallies: Tally[]): ConsensusQuestion | null {
+  const candidates = tallies.filter(
+    (t) =>
+      !CARD_SHOWN_QUESTIONS.includes(t.id) &&
+      t.answered >= CARD_MIN_ANSWERED &&
+      !(t.sorted.length >= 2 && t.sorted[0][1] === t.sorted[1][1]),
+  );
+  const share = (t: Tally) => t.sorted[0][1] / t.answered;
+  const best = candidates.sort(
+    (a, b) =>
+      share(b) - share(a) ||
+      b.answered - a.answered ||
+      questionNumber(a.id) - questionNumber(b.id),
+  )[0];
+  if (!best || share(best) < CONSENSUS_MIN_SHARE - EPS) return null;
+  const [choiceId, count] = best.sorted[0];
+  return { questionId: best.id, choiceId, count, answered: best.answered };
+}
+
+/** 알쏭달쏭한 나: 갈린 문항 중 1등과 2등의 표 차이가 가장 작은 문항 (같으면 더 큰 대결, 그다음 문항 번호) */
+function pickMystery(
+  tallies: Tally[],
+  exclude: QuestionId | null,
+): MysteryQuestion | null {
+  const candidates = tallies.filter(
+    (t) =>
+      !CARD_SHOWN_QUESTIONS.includes(t.id) &&
+      t.id !== exclude &&
+      t.answered >= CARD_MIN_ANSWERED &&
+      t.sorted.length >= 2 &&
+      t.sorted[0][1] / t.answered <= SPLIT_MAX_TOP_SHARE + EPS,
+  );
+  const gap = (t: Tally) => t.sorted[0][1] - t.sorted[1][1];
+  const duel = (t: Tally) => t.sorted[0][1] + t.sorted[1][1];
+  const best = candidates.sort(
+    (a, b) =>
+      gap(a) - gap(b) ||
+      duel(b) - duel(a) ||
+      questionNumber(a.id) - questionNumber(b.id),
+  )[0];
+  if (!best) return null;
+  return {
+    questionId: best.id,
+    top: best.sorted.slice(0, 3).map(([choiceId, count]) => ({ choiceId, count })),
+    answered: best.answered,
+  };
+}
+
+/** 찰떡 문항 수: 친구 절반 넘게 같은 답을 고른 객관식 문항 (카드에 나오는 문항도 센다) */
+function countAgreed(tallies: Tally[]): number {
+  return tallies.filter(
+    (t) => t.answered >= CARD_MIN_ANSWERED && t.sorted[0][1] > t.answered / 2,
+  ).length;
+}
 
 const isObjective = (id: QuestionId) =>
   domainOf(id) !== null && !FREE_TEXT_QUESTIONS.includes(id);
@@ -119,6 +204,19 @@ export function buildReport(
   ) as Record<Domain, number>;
   const overallMatch = round2(average([...agreement.values()]));
 
+  // 카드 칸: 모두가 인정한 나 / 알쏭달쏭한 나 / 찰떡 문항 수
+  const tallies: Tally[] = [...counts]
+    .map(([id, c]) => ({
+      id,
+      // sort는 안정 정렬이라 같은 수면 Map 순서(먼저 나온 답)가 유지된다
+      sorted: [...c].sort((a, b) => b[1] - a[1]),
+      answered: [...c.values()].reduce((sum, n) => sum + n, 0),
+    }))
+    .filter((t) => t.answered > 0);
+  const consensus = pickConsensus(tallies);
+  const mystery = pickMystery(tallies, consensus?.questionId ?? null);
+  const agreedCount = countAgreed(tallies);
+
   // 특별 캐릭터 생김새: 파츠별 최다 값
   const partKeys = new Set<string>();
   for (const r of residents) Object.keys(r.parts).forEach((k) => partKeys.add(k));
@@ -165,6 +263,11 @@ export function buildReport(
       keyword2027: modeAnswer(ROLE.wish2027),
       domainMatch,
       overallMatch,
+      consensus,
+      mystery,
+      agreedCount,
+      impression: impressionFromStats(stats),
+      abilities: abilitiesFromStats(stats),
     },
     stats,
     firstImpression: { before: modeAnswer(ROLE.impression), after: modeAnswer(ROLE.now) },

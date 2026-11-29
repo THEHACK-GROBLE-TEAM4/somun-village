@@ -53,31 +53,31 @@ export function OwnerHome({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">마을 관리</p>
+        <p className="text-sm font-semibold text-[#C96A12]">마을 관리</p>
         <h1 className="text-2xl font-bold">{village.ownerName}네 마을</h1>
       </header>
 
       <Card>
-        <p className="text-sm text-stone-600">입주한 주민</p>
+        <p className="text-sm text-[#7A6250]">입주한 주민</p>
         <p className="mt-1 text-3xl font-bold">
           {count}
-          <span className="text-base font-medium text-stone-500">명</span>
+          <span className="text-base font-medium text-[#8A7360]">명</span>
         </p>
         <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"
+          className="mt-3 h-2 overflow-hidden rounded-full bg-[#F3EADF]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={MIN_RESIDENTS_FOR_REPORT}
           aria-valuenow={Math.min(count, MIN_RESIDENTS_FOR_REPORT)}
         >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all"
+            className="h-full rounded-full bg-[#F5A04A] transition-all"
             style={{
               width: `${Math.min(100, (count / MIN_RESIDENTS_FOR_REPORT) * 100)}%`,
             }}
           />
         </div>
-        <p className="mt-2 text-sm text-stone-600">
+        <p className="mt-2 text-sm text-[#7A6250]">
           {unlocked
             ? "이장님이 마을에 살고 있어요."
             : remaining > 0
@@ -96,7 +96,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
           </LinkButton>
           {newCount > 0 && (
             <>
-              <p className="mt-1 text-sm font-semibold text-amber-800 break-keep">
+              <p className="mt-1 text-sm font-semibold text-[#A0560E] break-keep">
                 지난 리포트 이후 새 주민 {newCount}명! 모두의 답으로 리포트를 다시 받을 수 있어요.
               </p>
               <LinkButton href={`/v/${village.id}/unlock`}>
@@ -109,7 +109,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
 
       <Card>
         <h2 className="font-semibold">주민 모집 링크</h2>
-        <p className="mt-1 mb-3 text-sm text-stone-600">
+        <p className="mt-1 mb-3 text-sm text-[#7A6250]">
           카톡, 인스타 스토리, 에타에 올려 보세요. 친구가 설문을 마치면 캐릭터가
           입주해요.
         </p>
@@ -127,7 +127,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
       {!byAccountOnly && (
         <Card>
           <h2 className="font-semibold">관리 링크</h2>
-          <p className="mt-1 mb-3 text-sm text-stone-600 break-keep">
+          <p className="mt-1 mb-3 text-sm text-[#7A6250] break-keep">
             {linked
               ? "구글 계정에 연결돼 있어서 첫 화면에서 로그인하면 들어올 수 있어요. 이 링크는 로그인 없이 들어오는 예비 열쇠예요."
               : "이 링크가 마을 열쇠예요. 다른 기기에서 관리하려면 이 링크로 들어오면 돼요."}{" "}

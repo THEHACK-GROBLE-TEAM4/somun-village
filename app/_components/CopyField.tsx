@@ -51,7 +51,7 @@ export function CopyField({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="rounded-xl bg-stone-100 px-3 py-2 text-xs break-all text-stone-600 select-all">
+      <p className="rounded-xl bg-[#F3EADF] px-3 py-2 text-xs break-all text-[#7A6250] select-all">
         {shown}
       </p>
       <div className="flex gap-2">

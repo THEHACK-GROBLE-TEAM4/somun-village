@@ -38,7 +38,7 @@ export function LinkAccountCard({
   return (
     <Card>
       <h2 className="font-semibold">내 계정에 연결</h2>
-      <p className="mt-1 mb-3 text-sm text-stone-600 break-keep">
+      <p className="mt-1 mb-3 text-sm text-[#7A6250] break-keep">
         구글 계정에 연결하면 다음부터 관리 링크 없이 첫 화면에서 로그인만 하면 들어올 수 있어요.
       </p>
       {auth.status === "in" ? (

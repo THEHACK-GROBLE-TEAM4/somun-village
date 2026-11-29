@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 const buttonBase =
-  "flex h-12 w-full items-center justify-center rounded-2xl px-4 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40";
+  "flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-4 text-base font-bold transition active:translate-y-0.5 disabled:opacity-40 disabled:shadow-none";
 const variants = {
-  primary: "bg-emerald-600 text-white",
-  secondary: "border border-stone-300 bg-white text-stone-800",
+  primary: "bg-[#F08A24] text-white shadow-[0_3px_0_#C96A12]",
+  secondary: "border-2 border-[#EFE4D6] bg-white text-[#5A3E2B]",
 };
 
 type Variant = keyof typeof variants;
@@ -38,7 +38,7 @@ export function LinkButton({
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
       {children}
     </section>
   );
@@ -54,7 +54,7 @@ export function CenterMessage({
 }) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-sm text-stone-600">{children}</p>
+      <p className="text-sm text-[#7A6250]">{children}</p>
       {action}
     </main>
   );
