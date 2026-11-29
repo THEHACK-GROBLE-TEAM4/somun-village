@@ -161,7 +161,7 @@ export function VillageView({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col">
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
-          <p className="text-xs font-semibold text-amber-700">프렌빌 FRIENDVILL</p>
+          <p className="text-xs font-semibold text-[#C96A12]">프렌빌 FRIENDVILL</p>
           <h1 className="text-xl font-bold">{village.ownerName}네 마을</h1>
         </div>
         <span className="rounded-full bg-white px-3 py-1 text-sm font-bold">주민 {count}명</span>
@@ -232,7 +232,7 @@ export function VillageView({ villageId }: { villageId: string }) {
             </p>
             <div className="flex gap-1.5">
               {Array.from({ length: MIN_RESIDENTS_FOR_REPORT }, (_, i) => (
-                <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-amber-500" : "bg-black/10"}`} />
+                <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-[#F08A24]" : "bg-black/10"}`} />
               ))}
             </div>
             <p className="text-xs opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
@@ -242,7 +242,7 @@ export function VillageView({ villageId }: { villageId: string }) {
           <>
             <p className="text-sm font-bold">이장님 집 공사 중</p>
             <p className="text-xs opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
-            <Link href={`/v/${villageId}/report`} className="mt-1 text-sm font-bold text-amber-700">
+            <Link href={`/v/${villageId}/report`} className="mt-1 text-sm font-bold text-[#C96A12]">
               내 마을이면 리포트 열기 →
             </Link>
           </>
@@ -251,12 +251,12 @@ export function VillageView({ villageId }: { villageId: string }) {
           <>
             <p className="text-sm font-bold">이장님이 이사 왔어요</p>
             {newResidentsSinceReport(village) > 0 ? (
-              <Link href={`/v/${villageId}/unlock`} className="text-sm font-bold text-amber-700">
+              <Link href={`/v/${villageId}/unlock`} className="text-sm font-bold text-[#C96A12]">
                 지난 리포트 이후 새 주민 {newResidentsSinceReport(village)}명 · 내 마을이면 리포트 다시
                 받기 →
               </Link>
             ) : (
-              <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-amber-700">
+              <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-[#C96A12]">
                 내 마을이면 리포트 보기 →
               </Link>
             )}
@@ -369,7 +369,7 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
       >
         <Character parts={resident.parts} size={150} />
         {title && (
-          <span className="rounded-full bg-amber-500 px-3 py-0.5 text-xs font-bold text-white">{title}</span>
+          <span className="rounded-full bg-[#F08A24] px-3 py-0.5 text-xs font-bold text-white">{title}</span>
         )}
         <h2 className="text-xl font-bold">{resident.name}</h2>
         <p className="text-center text-sm">“{resident.intro}”</p>

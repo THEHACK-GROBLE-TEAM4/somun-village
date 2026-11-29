@@ -51,14 +51,14 @@ export function HomeStart() {
           </p>
         </div>
         <GoogleLoginButton label="구글로 시작하기" />
-        <p className="text-center text-[11px] leading-snug text-stone-400 break-keep">{PRIVACY}</p>
+        <p className="text-center text-[11px] leading-snug text-[#B8A593] break-keep">{PRIVACY}</p>
       </section>
     );
   }
 
   const logout = (
     <button
-      className="shrink-0 text-xs text-stone-400 underline underline-offset-2"
+      className="shrink-0 text-xs text-[#B8A593] underline underline-offset-2"
       onClick={() => {
         setMine({ status: "loading" });
         void signOutGoogle();
@@ -96,7 +96,7 @@ export function HomeStart() {
         {logout}
       </div>
       {mine.status === "error" && (
-        <p className="text-sm text-stone-500">마을 목록을 불러오지 못했어요. 만들어 보면 확인돼요.</p>
+        <p className="text-sm text-[#8A7360]">마을 목록을 불러오지 못했어요. 만들어 보면 확인돼요.</p>
       )}
       <CreateVillageForm />
     </section>

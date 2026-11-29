@@ -38,7 +38,7 @@ export function LinkButton({
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
       {children}
     </section>
   );
@@ -54,7 +54,7 @@ export function CenterMessage({
 }) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-sm text-stone-600">{children}</p>
+      <p className="text-sm text-[#7A6250]">{children}</p>
       {action}
     </main>
   );

@@ -25,9 +25,9 @@ export function GoogleLoginButton({
 
   if (inApp) {
     return (
-      <div className="flex flex-col gap-2 rounded-2xl bg-amber-50 p-4 text-sm break-keep">
+      <div className="flex flex-col gap-2 rounded-2xl bg-[#FFF4E6] p-4 text-sm break-keep">
         <p className="font-semibold">앱 안 브라우저에서는 구글 로그인이 안 돼요</p>
-        <p className="text-stone-600">
+        <p className="text-[#7A6250]">
           {inApp === "kakao"
             ? "아래 버튼으로 바깥 브라우저에서 열어 주세요."
             : "오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’를 누르거나, 주소를 복사해 크롬·사파리에 붙여 넣어 주세요."}
@@ -35,7 +35,7 @@ export function GoogleLoginButton({
         {inApp === "kakao" ? (
           <a
             href={kakaoOpenExternalUrl()}
-            className="flex h-11 items-center justify-center rounded-2xl bg-stone-900 font-semibold text-white"
+            className="flex h-11 items-center justify-center rounded-2xl bg-[#3A2718] font-semibold text-white"
           >
             브라우저로 열기
           </a>

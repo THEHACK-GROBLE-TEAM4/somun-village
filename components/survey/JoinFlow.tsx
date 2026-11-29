@@ -74,7 +74,7 @@ export function JoinFlow({ villageId }: { villageId: string }) {
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
         <Character parts={answersToParts({})} size={160} />
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-amber-700">{owner}네 마을 주민 모집 중</p>
+          <p className="text-sm text-[#C96A12]">{owner}네 마을 주민 모집 중</p>
           <h1 className="text-2xl leading-snug font-bold">
             {owner}
             {josa(owner, "은", "는")}
@@ -214,7 +214,7 @@ function Survey({
           </button>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/10">
             <div
-              className="h-full rounded-full bg-amber-500 transition-all duration-300"
+              className="h-full rounded-full bg-[#F08A24] transition-all duration-300"
               style={{ width: `${((index + (answers[q.id] ? 1 : 0)) / QUESTIONS.length) * 100}%` }}
             />
           </div>
@@ -225,7 +225,7 @@ function Survey({
         <div className="relative">
           <Character parts={parts} size={140} animateParts />
           {toast && (
-            <span className="absolute top-1/2 left-full ml-1 animate-[toast_1.4s_ease-out] rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white">
+            <span className="absolute top-1/2 left-full ml-1 animate-[toast_1.4s_ease-out] rounded-full bg-[#F08A24] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white">
               {toast}
             </span>
           )}
@@ -235,7 +235,7 @@ function Survey({
       {/* 문항 카드 */}
       <section key={q.id} className="flex flex-1 flex-col gap-4 px-5 pt-2 pb-8 animate-[card-in_240ms_ease-out]">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-semibold text-amber-700">
+          <span className="text-xs font-semibold text-[#C96A12]">
             Q{index + 1} · {SECTION_LABELS[q.section]}
           </span>
           <h2 className="text-xl leading-snug font-bold break-keep">{renderText(q.template, owner)}</h2>
@@ -251,7 +251,7 @@ function Survey({
                   onClick={() => answer(o.id)}
                   className={`rounded-2xl border-2 px-4 py-3.5 text-left text-[15px] font-medium transition active:scale-[0.98] ${
                     picked
-                      ? "border-amber-500 bg-amber-50 text-amber-900"
+                      ? "border-[#F08A24] bg-[#FFF4E6] text-[#4A3222]"
                       : "border-black/5 bg-white"
                   }`}
                 >
@@ -306,7 +306,7 @@ function TextAnswer({
           maxLength={maxLength}
           placeholder={placeholder}
           onChange={(e) => setValue([...e.target.value].slice(0, maxLength).join(""))}
-          className="w-full rounded-2xl border-2 border-black/5 bg-white px-4 py-3.5 pr-14 text-[15px] outline-none focus:border-amber-500"
+          className="w-full rounded-2xl border-2 border-black/5 bg-white px-4 py-3.5 pr-14 text-[15px] outline-none focus:border-[#F08A24]"
         />
         <span className="absolute top-1/2 right-4 -translate-y-1/2 text-xs tabular-nums opacity-50">
           {length}/{maxLength}
@@ -385,7 +385,7 @@ function Reveal({
   return (
     <main className="flex flex-1 flex-col items-center gap-5 px-5 pt-6 pb-10">
       <div className="flex flex-col items-center gap-1 text-center">
-        <p className="text-sm font-semibold text-amber-700">내가 본 {owner}</p>
+        <p className="text-sm font-semibold text-[#C96A12]">내가 본 {owner}</p>
         <h1 className="text-xl font-bold">완성! 이렇게 생겼어요</h1>
       </div>
 
@@ -404,7 +404,7 @@ function Reveal({
               key={c}
               onClick={() => setName(c)}
               className={`rounded-full border-2 px-3.5 py-1.5 text-sm ${
-                trimmedName === c ? "border-amber-500 bg-amber-50 font-bold" : "border-black/5 bg-white"
+                trimmedName === c ? "border-[#F08A24] bg-[#FFF4E6] font-bold" : "border-black/5 bg-white"
               }`}
             >
               {c}
@@ -415,7 +415,7 @@ function Reveal({
           value={name}
           onChange={(e) => setName([...e.target.value].slice(0, NAME_MAX).join(""))}
           placeholder="직접 써도 돼요"
-          className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-amber-500"
+          className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-[#F08A24]"
         />
       </section>
 
@@ -430,7 +430,7 @@ function Reveal({
               key={o.label}
               onClick={() => setAnonymous(o.value)}
               className={`rounded-2xl border-2 py-3 text-sm font-medium ${
-                anonymous === o.value ? "border-amber-500 bg-amber-50 font-bold" : "border-black/5 bg-white"
+                anonymous === o.value ? "border-[#F08A24] bg-[#FFF4E6] font-bold" : "border-black/5 bg-white"
               }`}
             >
               {o.label}
@@ -443,7 +443,7 @@ function Reveal({
             value={nickname}
             onChange={(e) => setNickname([...e.target.value].slice(0, NICKNAME_MAX).join(""))}
             placeholder={`${owner}${josa(owner, "이", "가")} 알아볼 닉네임`}
-            className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-amber-500"
+            className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-[#F08A24]"
           />
         )}
         <p className="text-xs opacity-50">
