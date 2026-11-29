@@ -87,7 +87,7 @@ export const QUESTIONS: Question[] = [
   // 첫인상과 지금 (중고딩이 친구를 놀리며 답하는 톤. id와 각 선택지의 원래 뜻은 그대로: 파츠·집계가 id에 묶여 있다)
   choice("q1", "impression", "{이름} 처음 봤을 때 솔직한 첫인상은?", [
     ["chic", "말 걸면 무시할 것 같았음"],
-    ["gentle", "순한 척하는 줄 알았음"],
+    ["gentle", "순해 보이긴 했음"],
     ["smart", "공부만 할 것 같았음"],
     ["bright", "목소리 제일 컸음"],
     ["quirky", "좀 이상한 애인 줄 (맞았음)"],
@@ -107,7 +107,8 @@ export const QUESTIONS: Question[] = [
     ["trex", "티라노 (팔 짧고 성격 급함)"],
   ]),
   choice("q4", "impression", "지금 보니까 {이름}{은/는}?", [
-    ["quiet", "생각보다 조용함 (그냥 졸린 거였음)"],
+    // id는 예전 "조용함" 그대로 둔다 (저장된 응답이 id에 묶여 있다). 뜻이 바뀌어서 lib/report/card.ts 점수도 맞췄다
+    ["quiet", "소악마 그 자체"],
     ["warm", "생각보다 착함 (가끔)"],
     ["funny", "생각보다 웃김 (본인은 모름)"],
     ["clumsy", "생각보다 허당 (많이)"],
@@ -170,7 +171,7 @@ export const QUESTIONS: Question[] = [
     ["fashion", "GRWM 옷 자랑"],
     ["mukbang", "먹방 (먹다가 끝남)"],
     ["workout", "운동 (3일 만에 폐지)"],
-    ["variety", "예능 (본인만 웃음)"],
+    ["variety", "예능 (3일만에 100만 달성)"],
     ["godsaeng", "갓생 브이로그 (알람 끄고 끝)"],
   ]),
   choice("q13", "imagine", "너랑 하루 몸이 바뀌면 {이름}{은/는}?", [
