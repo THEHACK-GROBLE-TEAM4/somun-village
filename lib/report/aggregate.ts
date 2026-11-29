@@ -15,6 +15,7 @@ import type {
   SplitQuestion,
 } from "../types.ts";
 import { DOMAIN_OF, FREE_TEXT_QUESTIONS, ROLE } from "../survey/roles.ts";
+import { abilitiesFromStats, impressionFromStats } from "./card.ts";
 
 export { FREE_TEXT_QUESTIONS };
 
@@ -49,9 +50,8 @@ export const SPLIT_MAX_TOP_SHARE = 0.6;
 export const CARD_SHOWN_QUESTIONS: readonly QuestionId[] = [
   ROLE.keyword, // 칭호 앞부분
   ROLE.award, // 칭호 뒷부분
-  ROLE.channel, // 유튜브 채널
-  ROLE.catchphrase, // 말버릇
-  ROLE.wish2027, // 내년엔
+  ROLE.impression, // 첫인상 → 지금
+  ROLE.now,
 ];
 
 /** "모두가 인정한 나"로 보여 줄 최소 비율. 8명 중 3명(0.375) 정도로는 "인정"이라고 하기 어렵다 */
@@ -266,6 +266,8 @@ export function buildReport(
       consensus,
       mystery,
       agreedCount,
+      impression: impressionFromStats(stats),
+      abilities: abilitiesFromStats(stats),
     },
     stats,
     firstImpression: { before: modeAnswer(ROLE.impression), after: modeAnswer(ROLE.now) },

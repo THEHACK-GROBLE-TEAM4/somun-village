@@ -1,6 +1,7 @@
 import { Button, Card, LinkButton } from "@/app/_components/ui";
 import { SpecialCard } from "@/components/character/SpecialCard";
 import { SaveSpecialStoryButton } from "@/components/share/StoryButtons";
+import { withCardStats } from "@/lib/report/card";
 import { choiceText, fallbackTitle, questionText } from "@/lib/report/labels";
 import { ROLE } from "@/lib/survey/roles";
 import type { QuestionId, Report, SplitQuestion } from "@/lib/types";
@@ -16,7 +17,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Paragraphs({ text }: { text: string }) {
   return (
-    <div className="flex flex-col gap-3 text-[15px] leading-7 break-keep text-stone-800">
+    <div className="flex flex-col gap-3 text-[15px] leading-7 break-keep text-[#4A3222]">
       {text
         .split(/\n+/)
         .filter((p) => p.trim())
@@ -32,9 +33,9 @@ function Bar({ label, value, max, hint }: { label: string; value: number; max: n
     <div className="flex flex-col gap-1">
       <div className="flex justify-between gap-2 text-sm">
         <span className="break-keep">{label}</span>
-        <span className="shrink-0 text-stone-500">{hint}</span>
+        <span className="shrink-0 text-[#8A7360]">{hint}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-stone-100">
+      <div className="h-2 overflow-hidden rounded-full bg-[#F3EADF]">
         <div
           className="h-full rounded-full bg-[#F5A04A]"
           style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
@@ -65,7 +66,7 @@ function FallbackBody({ report, ownerName }: { report: Report; ownerName: string
             {report.splitQuestions.map((s) => (
               <li key={s.questionId}>
                 <p className="font-medium">{questionText(s.questionId, ownerName)}</p>
-                <p className="text-stone-600">{splitLine(s, ownerName)}</p>
+                <p className="text-[#7A6250]">{splitLine(s, ownerName)}</p>
               </li>
             ))}
           </ul>
@@ -105,6 +106,7 @@ export function ReportView({
   top?: React.ReactNode;
 }) {
   const sc = report.specialCharacter;
+  const card = withCardStats(report);
   const analysis = report.analysisStatus === "ready" ? report.analysis : null;
   const statEntries = Object.entries(report.stats) as [QuestionId, Record<string, number>][];
 
@@ -112,7 +114,7 @@ export function ReportView({
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
         <p className="text-sm font-semibold text-[#C96A12]">
-          {ownerName}님 리포트 · v{report.version}
+          2026 연말 결산 · {ownerName}님 리포트 v{report.version}
         </p>
         <h1 className="text-2xl font-bold">친구 {report.residentCount}명이 본 나</h1>
       </header>
@@ -120,18 +122,18 @@ export function ReportView({
       {top}
 
       <SpecialCard
-        special={sc}
+        special={card}
         ownerName={ownerName}
         residentCount={report.residentCount}
         version={report.version}
         title={analysis?.title}
       />
       <SaveSpecialStoryButton
-        special={sc}
+        special={card}
         ownerName={ownerName}
         residentCount={report.residentCount}
         title={analysis?.title}
-        className="flex h-12 w-full items-center justify-center rounded-2xl border border-stone-300 bg-white px-4 text-base font-semibold text-stone-800 disabled:opacity-40"
+        className="flex h-13 w-full items-center justify-center rounded-2xl border-2 border-[#EFE4D6] bg-white px-4 text-base font-bold text-[#5A3E2B] transition active:translate-y-0.5 disabled:opacity-40"
       />
 
       {analysis ? (
@@ -173,7 +175,7 @@ export function ReportView({
             <p className="mt-1 text-2xl font-black break-keep">{fallbackTitle(sc.keyword, sc.award)}</p>
             {report.analysisStatus === "failed" && onRetry && (
               <div className="mt-4 flex flex-col gap-2">
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-[#7A6250]">
                   자세한 분석 글을 쓰지 못했어요. 숫자로 정리한 리포트를 먼저 보여 드려요.
                 </p>
                 <Button variant="secondary" onClick={onRetry} disabled={retrying}>
@@ -186,15 +188,15 @@ export function ReportView({
         </>
       )}
 
-      <h2 className="mt-6 text-sm font-bold text-stone-500">부록</h2>
+      <h2 className="mt-6 text-sm font-bold text-[#8A7360]">부록</h2>
 
       {report.scenes.length > 0 && (
         <Section title="친구들이 꼽은 올해의 명장면">
           <ul className="flex flex-wrap gap-2">
             {report.scenes.map((scene) => (
-              <li key={scene.text} className="rounded-full bg-amber-50 px-3 py-1 text-sm">
+              <li key={scene.text} className="rounded-full bg-[#FFF4E6] px-3 py-1 text-sm">
                 {scene.text}
-                {scene.count > 1 && <span className="ml-1 text-amber-700">×{scene.count}</span>}
+                {scene.count > 1 && <span className="ml-1 text-[#C96A12]">×{scene.count}</span>}
               </li>
             ))}
           </ul>
@@ -203,7 +205,7 @@ export function ReportView({
 
       <Section title={`응원 한마디 ${report.cheers.length}개`}>
         {report.cheers.length === 0 ? (
-          <p className="text-sm text-stone-500">아직 도착한 응원이 없어요.</p>
+          <p className="text-sm text-[#8A7360]">아직 도착한 응원이 없어요.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {report.cheers.map((cheer, i) => (
@@ -215,7 +217,7 @@ export function ReportView({
         )}
       </Section>
 
-      <details className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+      <details className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
         <summary className="cursor-pointer text-lg font-bold">문항별 통계</summary>
         <div className="mt-4 flex flex-col gap-5">
           {statEntries.map(([questionId, counts]) => {

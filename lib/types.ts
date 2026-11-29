@@ -121,7 +121,20 @@ export type SpecialCharacter = {
   mystery?: MysteryQuestion | null;
   /** 카드 "찰떡 N문항": 친구 절반 넘게 같은 답을 고른 객관식 문항 수 (예전 리포트는 undefined) */
   agreedCount?: number;
+  /** 카드 "첫인상 → 지금": 두 문항의 최다 답과 그 답을 고른 친구 수 (예전 리포트는 undefined) */
+  impression?: ImpressionShift | null;
+  /** 카드 성격 온도와 능력치 0~100 (예전 리포트는 undefined. lib/report/card.ts) */
+  abilities?: Abilities | null;
 };
+
+/** 한 문항의 최다 답과 그 답을 고른 친구 수 / 답한 친구 수 */
+export type TopChoice = { choiceId: string; count: number; answered: number };
+
+/** 첫인상(q1) → 지금(q4) */
+export type ImpressionShift = { before: TopChoice | null; after: TopChoice | null };
+
+/** 카드 능력치 (0~100). warmth: 0 차가움 ~ 100 따뜻함 */
+export type Abilities = { warmth: number; energy: number; humor: number; grit: number };
 
 /** 모두가 인정한 나 */
 export type ConsensusQuestion = {

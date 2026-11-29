@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
 import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
+import { withCardStats } from "./card.ts";
 
 const parts = (body: string, eyes = "gentle"): Parts => ({
   body,
@@ -193,31 +194,30 @@ function residentsFrom(columns: Record<string, (string | undefined)[]>): ReportI
 const card = (columns: Record<string, (string | undefined)[]>) =>
   buildReport("v1", 1, residentsFrom(columns), 0).specialCharacter;
 
-test("카드에 이미 나오는 문항(q12·q14·q15·q17·q18)은 만장일치여도 모두가 인정한 나로 뽑지 않는다", () => {
+test("카드에 이미 나오는 문항(q1·q4·q15·q17)은 만장일치여도 모두가 인정한 나로 뽑지 않는다", () => {
   const sc = card({
-    q12: ["mukbang", "mukbang", "mukbang"],
-    q14: ["x", "x", "x"],
+    q1: ["chic", "chic", "chic"],
+    q4: ["warm", "warm", "warm"],
     q15: ["godsaeng", "godsaeng", "godsaeng"],
     q17: ["vitamin", "vitamin", "vitamin"],
-    q18: ["y", "y", "y"],
     q9: ["kind", "kind", "cool"],
   });
   assert.deepEqual(sc.consensus, { questionId: "q9", choiceId: "kind", count: 2, answered: 3 });
-  // 찰떡은 카드에 나오는 문항도 센다: q12·q14·q15·q17·q18(전원) + q9(3명 중 2명)
-  assert.equal(sc.agreedCount, 6);
+  // 찰떡은 카드에 나오는 문항도 센다: q1·q4·q15·q17(전원) + q9(3명 중 2명)
+  assert.equal(sc.agreedCount, 5);
 });
 
 test("1등이 동점인 문항은 모두가 인정한 나 후보에서 빠진다", () => {
   const sc = card({
-    q1: ["a", "a", "a", "b", "b", "b"], // 3:3 동점 (50%)
-    q4: ["c", "c", "c", "d", "d", "e"], // 3:2:1 (50%)
+    q5: ["a", "a", "a", "b", "b", "b"], // 3:3 동점 (50%)
+    q6: ["c", "c", "c", "d", "d", "e"], // 3:2:1 (50%)
   });
-  assert.equal(sc.consensus?.questionId, "q4");
+  assert.equal(sc.consensus?.questionId, "q6");
   assert.equal(sc.consensus?.choiceId, "c");
 });
 
 test("가장 높은 비율도 0.4 미만이면 모두가 인정한 나는 없다", () => {
-  const sc = card({ q1: ["a", "a", "b", "c", "d", "e"] }); // 6명 중 2명 (0.33)
+  const sc = card({ q5: ["a", "a", "b", "c", "d", "e"] }); // 6명 중 2명 (0.33)
   assert.equal(sc.consensus, null);
 });
 
@@ -255,15 +255,15 @@ test("알쏭달쏭한 나는 1·2등 표 차이가 가장 작은 문항 (2·2·2
 
 test("모두가 인정한 나로 뽑힌 문항은 알쏭달쏭한 나로 다시 뽑지 않는다", () => {
   const sc = card({
-    q1: ["a", "a", "a", "b", "b"], // 3:2 (0.6, 차이 1) → 모두가 인정한 나
+    q2: ["a", "a", "a", "b", "b"], // 3:2 (0.6, 차이 1) → 모두가 인정한 나
     q3: ["cat", "cat", "cat", "dog", "bear"], // 3:1:1 (0.6, 차이 2)
   });
-  assert.equal(sc.consensus?.questionId, "q1");
+  assert.equal(sc.consensus?.questionId, "q2");
   assert.equal(sc.mystery?.questionId, "q3");
 });
 
 test("거의 다 같은 답이면 알쏭달쏭한 나는 없다", () => {
-  const sc = card({ q1: ["a", "a", "a", "a", "b"], q4: ["c", "c", "c", "c", "c"] });
+  const sc = card({ q5: ["a", "a", "a", "a", "b"], q6: ["c", "c", "c", "c", "c"] });
   assert.equal(sc.mystery, null);
 });
 
@@ -281,4 +281,42 @@ test("응답이 없으면 카드 칸은 모두 비어 있다", () => {
   assert.equal(sc.consensus, null);
   assert.equal(sc.mystery, null);
   assert.equal(sc.agreedCount, 0);
+});
+
+// ── 특별 캐릭터 카드: 첫인상 → 지금 / 성격 온도·능력치 (lib/report/card.ts) ──
+
+test("첫인상 → 지금: 각 문항의 최다 답과 그 답을 고른 친구 수", () => {
+  const sc = card({ q1: ["chic", "chic", "gentle"], q4: ["warm", "warm", "warm"] });
+  assert.deepEqual(sc.impression, {
+    before: { choiceId: "chic", count: 2, answered: 3 },
+    after: { choiceId: "warm", count: 3, answered: 3 },
+  });
+  assert.equal(buildReport("v1", 1, [], 0).specialCharacter.impression, null);
+});
+
+test("성격 온도: 다정한 답이 많으면 따뜻하고, 차가운 답이 많으면 차갑다", () => {
+  // 능력치 넷이 모두 계산되도록 갓생력 문항(q15)도 넣는다
+  const warm = card({ q1: ["gentle", "gentle"], q4: ["warm", "warm"], q7: ["empathy", "empathy"], q15: ["chaos", "chaos"] });
+  const cold = card({ q1: ["chic", "chic"], q5: ["ghost", "ghost"], q9: ["cool", "cool"], q15: ["chaos", "chaos"] });
+  assert.equal(warm.abilities?.warmth, 100);
+  assert.equal(cold.abilities?.warmth, 3);
+  assert.ok(warm.abilities && cold.abilities && warm.abilities.warmth > cold.abilities.warmth);
+});
+
+test("능력치는 표에 있는 답만 평균 내고, 계산할 답이 없으면 비어 있다", () => {
+  // humor: q1 quirky 1, q4 funny 1, q14 can_do 0.2, q11 survivor 0.2 (q8은 웃음표에 없음)
+  const sc = card({ q1: ["quirky"], q4: ["funny"], q14: ["can_do"], q11: ["survivor"], q8: ["flat"] });
+  assert.equal(sc.abilities?.humor, Math.round(((1 + 1 + 0.2 + 0.2) / 4) * 100));
+  // q4 "same"(첫인상 그대로)은 온도표에 없어서 뺀다
+  const same = card({ q1: ["gentle"], q4: ["same"], q11: ["leader"], q12: ["workout"] });
+  assert.equal(same.abilities?.warmth, 100);
+  assert.equal(card({ q3: ["cat", "dog"] }).abilities, null);
+});
+
+test("예전 리포트(카드 칸 없음)는 분포로 같은 값을 다시 계산한다", () => {
+  const report = buildReport("v1", 1, residentsFrom({ q1: ["chic", "bright"], q4: ["funny", "funny"] }), 0);
+  const { impression, abilities, ...old } = report.specialCharacter;
+  const filled = withCardStats({ specialCharacter: old, stats: report.stats });
+  assert.deepEqual(filled.impression, impression);
+  assert.deepEqual(filled.abilities, abilities);
 });

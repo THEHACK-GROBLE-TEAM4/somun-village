@@ -25,6 +25,11 @@ const SPECIAL: SpecialCharacter = {
     answered: 7,
   },
   agreedCount: 7,
+  impression: {
+    before: { choiceId: "chic", count: 4, answered: 7 },
+    after: { choiceId: "funny", count: 6, answered: 7 },
+  },
+  abilities: { warmth: 68, energy: 82, humor: 91, grit: 47 },
 };
 
 const BODIES = ["cat", "dog", "rabbit", "bear", "trex", "dog"];

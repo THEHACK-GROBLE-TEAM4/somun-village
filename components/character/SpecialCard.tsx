@@ -1,24 +1,28 @@
 /**
  * 특별 캐릭터 카드 (담당: B). 데이터는 A의 리포트(report.specialCharacter)를 그대로 받는다.
+ * 능력치 카드처럼: 칭호 → 캐릭터 → 첫인상에서 지금 → 성격 온도 → 능력치 → 기술(모두가 인정한 나, 알쏭달쏭한 나)
  *
- *   <SpecialCard special={report.specialCharacter} ownerName="세은" residentCount={7} version={1} />
+ *   <SpecialCard special={withCardStats(report)} ownerName="세은" residentCount={7} version={1} />
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
  */
 import { choiceText, questionText } from "@/lib/report/labels";
+import { warmthLabel } from "@/lib/report/card";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE } from "@/lib/survey/roles";
 import type {
+  Abilities,
   ChoiceId,
   ConsensusQuestion,
+  ImpressionShift,
   MysteryQuestion,
   QuestionId,
   SpecialCharacter,
+  TopChoice,
 } from "@/lib/types";
 import { Character } from "./Character";
 
-/** 카드 테두리·배지 색 (등급 없이 한 가지) */
-const CARD_FRAME = "from-amber-100 to-orange-200";
-const CARD_BADGE = "bg-amber-500";
+/** 카드 머리말에 붙는 해 (연말 회고) */
+export const CARD_YEAR = 2026;
 
 export function choiceLabel(q: QuestionId, id: ChoiceId) {
   return id ? optionLabel(q, id) : "-";
@@ -36,45 +40,224 @@ export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
   return [keyword, award].filter(Boolean).join(" ");
 }
 
-/** 모두가 인정한 나: 문항, 최다 답, "8명 중 6명" 막대. 전원이 같은 답이면 만장일치 배지 */
-function ConsensusRow({ q, ownerName }: { q: ConsensusQuestion; ownerName: string }) {
-  const unanimous = q.count === q.answered;
+/** 능력치 막대 (성격 온도는 따로 온도계로 그린다) */
+export const ABILITY_ROWS: { key: Exclude<keyof Abilities, "warmth">; label: string }[] = [
+  { key: "energy", label: "텐션" },
+  { key: "humor", label: "웃음" },
+  { key: "grit", label: "갓생력" },
+];
+
+/** 눈송이 (24×24 안에 그린다. HTML·스토리 SVG 둘 다 쓴다) */
+export function SnowGlyph({ color = "#5AA9E6" }: { color?: string }) {
+  const arms = [0, 60, 120];
   return (
-    <section className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold opacity-60">모두가 인정한 나</p>
-        {unanimous && (
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CARD_BADGE}`}>
-            만장일치
-          </span>
-        )}
-      </div>
-      <p className="text-xs leading-snug break-keep opacity-70">{questionText(q.questionId, ownerName)}</p>
-      <p className="text-sm leading-snug font-bold break-keep">{choiceText(q.questionId, q.choiceId, ownerName)}</p>
-      <div className="flex items-center gap-2 text-xs">
-        <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/10">
-          <span
-            className="block h-full rounded-full bg-amber-500"
-            style={{ width: `${Math.round((q.count / q.answered) * 100)}%` }}
-          />
+    <g stroke={color} strokeWidth={2} strokeLinecap="round" fill="none">
+      {arms.map((deg) => (
+        <g key={deg} transform={`rotate(${deg} 12 12)`}>
+          <path d="M12 2v20" />
+          <path d="M9 4.5l3 2.5 3-2.5M9 19.5l3-2.5 3 2.5" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** 해 (24×24) */
+export function SunGlyph({ color = "#F08A24" }: { color?: string }) {
+  return (
+    <g>
+      <circle cx={12} cy={12} r={5} fill={color} />
+      <g stroke={color} strokeWidth={2} strokeLinecap="round">
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+          <path key={deg} d="M12 2.5v2.5" transform={`rotate(${deg} 12 12)`} />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+function Glyph({ children, label }: { children: React.ReactNode; label: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" role="img" aria-label={label}>
+      {children}
+    </svg>
+  );
+}
+
+/** 칸 제목 */
+function Label({ children }: { children: React.ReactNode }) {
+  return <p className="text-[11px] font-extrabold tracking-wide text-[#C96A12]">{children}</p>;
+}
+
+/** "3명 중 2명" 비율 막대 */
+function ShareBar({ count, answered }: { count: number; answered: number }) {
+  return (
+    <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#8A7360]">
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#EFE4D6]">
+        <span
+          className="block h-full rounded-full bg-[#F5A04A]"
+          style={{ width: `${answered > 0 ? Math.round((count / answered) * 100) : 0}%` }}
+        />
+      </span>
+      <span className="shrink-0 tabular-nums">
+        {answered}명 중 {count}명
+      </span>
+    </div>
+  );
+}
+
+function ImpressionBox({
+  label,
+  pick,
+  questionId,
+  ownerName,
+}: {
+  label: string;
+  pick: TopChoice | null;
+  questionId: QuestionId;
+  ownerName: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col rounded-2xl bg-white px-2.5 py-2">
+      <p className="text-[10px] font-bold text-[#8A7360]">{label}</p>
+      <p className="mt-0.5 flex-1 text-[13px] leading-snug font-bold break-keep text-[#4A3222]">
+        {pick ? choiceText(questionId, pick.choiceId, ownerName) : "—"}
+      </p>
+      {pick && <ShareBar count={pick.count} answered={pick.answered} />}
+    </div>
+  );
+}
+
+/** 첫인상 → 지금 */
+function ImpressionRow({ shift, ownerName }: { shift: ImpressionShift; ownerName: string }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <Label>첫인상 → 지금</Label>
+      <div className="flex items-stretch gap-1.5">
+        <ImpressionBox label="처음엔" pick={shift.before} questionId={ROLE.impression} ownerName={ownerName} />
+        <span className="self-center text-lg font-black text-[#F08A24]" aria-hidden>
+          →
         </span>
-        <span className="shrink-0 tabular-nums">
-          {q.answered}명 중 {q.count}명
-        </span>
+        <ImpressionBox label="지금은" pick={shift.after} questionId={ROLE.now} ownerName={ownerName} />
       </div>
     </section>
   );
 }
 
-/** 알쏭달쏭한 나: 문항과 상위 답들 "강아지 3 · 고양이 3 · 곰 2" */
-function MysteryRow({ q, ownerName }: { q: MysteryQuestion; ownerName: string }) {
+/** 성격 온도계: 왼쪽 눈송이(차가움) ~ 오른쪽 해(따뜻함), 어느 쪽에 가까운지 점으로 */
+function Thermometer({ warmth }: { warmth: number | null }) {
+  const pct = warmth === null ? 50 : Math.min(100, Math.max(0, warmth));
   return (
-    <section className="flex flex-col gap-1">
-      <p className="text-[11px] font-bold opacity-60">알쏭달쏭한 나</p>
-      <p className="text-xs leading-snug break-keep opacity-70">{questionText(q.questionId, ownerName)}</p>
-      <p className="text-sm leading-snug font-bold break-keep">
-        {q.top.map((t) => `${choiceText(q.questionId, t.choiceId, ownerName)} ${t.count}`).join(" · ")}
-      </p>
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between">
+        <Label>성격 온도</Label>
+        <p className="text-xs font-extrabold text-[#4A3222]">
+          {warmth === null ? "??°" : `${warmth}° · ${warmthLabel(warmth)}`}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Glyph label="차가움">
+          <SnowGlyph />
+        </Glyph>
+        <div className="relative h-3 flex-1 rounded-full bg-gradient-to-r from-[#BFE0FA] via-[#FFE7B8] to-[#F08A24]">
+          {warmth !== null && (
+            <span
+              className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[#C96A12] shadow"
+              style={{ left: `${pct}%` }}
+            />
+          )}
+        </div>
+        <Glyph label="따뜻함">
+          <SunGlyph />
+        </Glyph>
+      </div>
+    </section>
+  );
+}
+
+/** 능력치: 텐션 / 웃음 / 갓생력 */
+function AbilityBars({ abilities }: { abilities: Abilities | null }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <Label>능력치</Label>
+      <dl className="flex flex-col gap-1.5">
+        {ABILITY_ROWS.map(({ key, label }) => {
+          const value = abilities ? abilities[key] : null;
+          return (
+            <div key={key} className="flex items-center gap-2">
+              <dt className="w-12 shrink-0 text-xs font-bold text-[#5A3E2B]">{label}</dt>
+              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#EFE4D6]">
+                <span
+                  className="block h-full rounded-full bg-gradient-to-r from-[#F5A04A] to-[#F08A24]"
+                  style={{ width: `${value ?? 0}%` }}
+                />
+              </span>
+              <dd className="w-8 shrink-0 text-right text-sm font-black tabular-nums text-[#4A3222]">
+                {value ?? "??"}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+/** 기술 칸 한 줄 */
+function Move({
+  name,
+  question,
+  answer,
+  power,
+}: {
+  name: string;
+  question: string;
+  answer: string;
+  power?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-extrabold text-[#C96A12]">{name}</p>
+        {power && <p className="shrink-0 text-xs font-black tabular-nums text-[#4A3222]">{power}</p>}
+      </div>
+      <p className="text-[11px] leading-snug break-keep text-[#8A7360]">{question}</p>
+      <p className="text-sm leading-snug font-bold break-keep text-[#4A3222]">{answer}</p>
+    </div>
+  );
+}
+
+/** 기술: 모두가 인정한 나(전원이 같으면 만장일치) / 알쏭달쏭한 나 */
+function Moves({
+  consensus,
+  mystery,
+  ownerName,
+}: {
+  consensus: ConsensusQuestion | null;
+  mystery: MysteryQuestion | null;
+  ownerName: string;
+}) {
+  if (!consensus && !mystery) return null;
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl bg-white p-3">
+      {consensus && (
+        <Move
+          name={consensus.count === consensus.answered ? "모두가 인정한 나 · 만장일치" : "모두가 인정한 나"}
+          question={questionText(consensus.questionId, ownerName)}
+          answer={choiceText(consensus.questionId, consensus.choiceId, ownerName)}
+          power={`${consensus.count}/${consensus.answered}`}
+        />
+      )}
+      {consensus && mystery && <hr className="border-[#EFE4D6]" />}
+      {mystery && (
+        <Move
+          name="알쏭달쏭한 나"
+          question={questionText(mystery.questionId, ownerName)}
+          answer={mystery.top
+            .map((t) => `${choiceText(mystery.questionId, t.choiceId, ownerName)} ${t.count}`)
+            .join(" · ")}
+        />
+      )}
     </section>
   );
 }
@@ -87,6 +270,7 @@ export function SpecialCard({
   locked = false,
   title,
 }: {
+  /** 예전 리포트는 lib/report/card.ts 의 withCardStats(report)로 빈 칸을 채워서 넘긴다 */
   special?: SpecialCharacter | null;
   ownerName: string;
   residentCount: number;
@@ -95,81 +279,79 @@ export function SpecialCard({
   /** 리포트 분석 본문의 칭호. 없으면 키워드+어떤 사람 조합 */
   title?: string | null;
 }) {
-  const showLocked = locked || !special;
+  const sc = locked ? null : (special ?? null);
+  const agreed = sc?.agreedCount ?? 0;
 
   return (
     <article
-      className={`relative flex w-full flex-col items-center gap-3 overflow-hidden rounded-3xl border-4 border-white bg-gradient-to-b p-5 shadow-md ${
-        showLocked ? "from-stone-200 to-stone-300" : CARD_FRAME
+      className={`w-full rounded-[28px] p-1.5 ${
+        sc
+          ? "bg-gradient-to-br from-[#FFD98A] via-[#F5A04A] to-[#F08A24] shadow-[0_5px_0_#C96A12]"
+          : "bg-gradient-to-br from-[#EFE4D6] to-[#E3D6C5] shadow-[0_5px_0_#B8ADA0]"
       }`}
     >
-      <div className="flex w-full items-center justify-between text-xs font-bold">
-        <span className="rounded-full bg-white/80 px-2.5 py-1">특별 캐릭터 v{version}</span>
-        {/* 찰떡 문항 수. 0이거나 예전 리포트(값 없음)면 숨긴다 */}
-        {!showLocked && special && (special.agreedCount ?? 0) > 0 && (
-          <span className={`rounded-full px-2.5 py-1 text-white ${CARD_BADGE}`}>
-            찰떡 {special.agreedCount}문항
-          </span>
-        )}
-      </div>
-
-      <div className="relative">
-        {showLocked ? (
-          <>
-            <Character parts={LOCKED_PARTS} size={170} silhouette />
-            <span className="absolute inset-0 flex items-center justify-center pt-10 text-6xl font-black text-white/90">
-              ?
+      <div className="flex flex-col gap-3 rounded-[23px] bg-[#FFF8EC] p-3.5">
+        {/* 머리말: 연말 회고 + 찰떡 문항 수 (0이거나 예전 리포트면 숨김) */}
+        <header className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-[#8A7360]">
+              {CARD_YEAR} 한 해 동안 친구들이 본 {ownerName}
+            </p>
+            <h3 className="mt-0.5 text-[22px] leading-tight font-black break-keep text-[#4A3222]">
+              {sc ? title || specialTitle(sc) || "우리 마을 이장님" : "???"}
+            </h3>
+          </div>
+          {agreed > 0 && (
+            <span className="shrink-0 rounded-full bg-[#F08A24] px-2.5 py-1 text-xs font-extrabold text-white">
+              찰떡 {agreed}
             </span>
+          )}
+        </header>
+
+        {/* 캐릭터 창 */}
+        <div
+          className={`relative flex justify-center overflow-hidden rounded-2xl border-2 pt-3 ${
+            sc
+              ? "border-[#F5C98A] bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#FFF1D6_55%,#FFD9A8_100%)]"
+              : "border-[#E3D6C5] bg-[#F3EADF]"
+          }`}
+        >
+          {sc ? (
+            <Character parts={sc.parts} size={170} crown title={`${ownerName} 특별 캐릭터`} />
+          ) : (
+            <div className="relative">
+              <Character parts={LOCKED_PARTS} size={170} silhouette />
+              <span className="absolute inset-0 flex items-center justify-center pt-10 text-6xl font-black text-white/90">
+                ?
+              </span>
+            </div>
+          )}
+          <span className="absolute right-2 bottom-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-bold text-[#8A7360]">
+            v{version} · 친구 {residentCount}명
+          </span>
+        </div>
+
+        {sc ? (
+          <>
+            {sc.impression && <ImpressionRow shift={sc.impression} ownerName={ownerName} />}
+            <Thermometer warmth={sc.abilities?.warmth ?? null} />
+            {sc.abilities && <AbilityBars abilities={sc.abilities} />}
+            <Moves consensus={sc.consensus ?? null} mystery={sc.mystery ?? null} ownerName={ownerName} />
           </>
         ) : (
-          <Character parts={special!.parts} size={170} crown title={`${ownerName} 특별 캐릭터`} />
-        )}
-      </div>
-
-      {showLocked ? (
-        <div className="flex flex-col items-center gap-1 text-center">
-          <p className="text-lg font-bold">친구 {residentCount}명이 만든 내 캐릭터</p>
-          <p className="text-xs opacity-60">결제하면 특별 캐릭터와 리포트를 볼 수 있어요</p>
-        </div>
-      ) : (
-        special && (
           <>
-            <div className="flex flex-col items-center gap-0.5 text-center">
-              <p className="text-xs font-semibold opacity-60">친구들이 본 {ownerName}</p>
-              <h3 className="text-2xl font-black break-keep">{title || specialTitle(special) || "우리 마을 이장님"}</h3>
-            </div>
-
-            <dl className="grid w-full grid-cols-3 gap-2 text-center">
-              {(
-                [
-                  ["유튜브 채널", choiceLabel(ROLE.channel, special.genre)],
-                  ["말버릇", choiceLabel(ROLE.catchphrase, special.catchphrase)],
-                  ["내년엔", choiceLabel(ROLE.wish2027, special.keyword2027)],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="rounded-2xl bg-white/80 px-1 py-2">
-                  <dt className="text-[10px] opacity-60">{k}</dt>
-                  <dd className="text-sm leading-tight font-bold break-keep">{v}</dd>
-                </div>
-              ))}
-            </dl>
-
-            {/* 모두가 인정한 나 / 알쏭달쏭한 나. 없는 칸은 숨기고, 둘 다 없으면 박스째 숨긴다 (예전 리포트는 값이 없다) */}
-            {(special.consensus || special.mystery) && (
-              <div className="flex w-full flex-col gap-3 rounded-2xl bg-white/80 p-3 text-left">
-                {special.consensus && <ConsensusRow q={special.consensus} ownerName={ownerName} />}
-                {special.mystery && (
-                  <div className={special.consensus ? "border-t border-black/10 pt-3" : undefined}>
-                    <MysteryRow q={special.mystery} ownerName={ownerName} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <p className="text-xs font-bold opacity-70">친구 {residentCount}명이 만든 {ownerName}</p>
+            <Thermometer warmth={null} />
+            <AbilityBars abilities={null} />
+            <p className="text-center text-xs text-[#8A7360] break-keep">
+              결제하면 친구 {residentCount}명이 매긴 능력치와 리포트를 볼 수 있어요
+            </p>
           </>
-        )
-      )}
+        )}
+
+        <p className="text-center text-[10px] font-bold text-[#8A7360]">
+          FRIENDVILL · 친구 {residentCount}명이 만든 {ownerName} 카드
+        </p>
+      </div>
     </article>
   );
 }

@@ -3,10 +3,18 @@
  * 하단에 서비스 주소를 넣어서 공유 자체가 주민 모집 광고가 되게 한다 (기획서 "공유와 확산").
  */
 import { Character, CHARACTER_VIEWBOX } from "@/components/character/Character";
-import { choiceLabel, specialTitle } from "@/components/character/SpecialCard";
+import {
+  ABILITY_ROWS,
+  CARD_YEAR,
+  SnowGlyph,
+  specialTitle,
+  SunGlyph,
+} from "@/components/character/SpecialCard";
 import { MAYOR_SPOT, placeResidents, SCENE } from "@/components/village/layout";
 import { House, MayorHouse, SceneBackground } from "@/components/village/scene";
-import type { MayorHouseState, Resident, SpecialCharacter } from "@/lib/types";
+import { warmthLabel } from "@/lib/report/card";
+import { choiceText } from "@/lib/report/labels";
+import type { MayorHouseState, QuestionId, Resident, SpecialCharacter, TopChoice } from "@/lib/types";
 import { ROLE } from "@/lib/survey/roles";
 import { STORY, STORY_FONT } from "./exportStory";
 
@@ -141,8 +149,15 @@ export function VillageStory({
 
 /** 특별 카드 스토리 배경 (등급 없이 한 가지) */
 const SPECIAL_BG: [string, string] = ["#FFF3DC", "#FFD9A8"];
+const ACCENT = "#C96A12";
+const MUTED = "#8A7360";
+const TRACK = "#EFE4D6";
 
-/** 특별 캐릭터 카드: 하단에 "친구 N명이 만든 나" */
+/** 글자 수에 맞춰 줄이는 글자 크기 (SVG 글자는 줄바꿈이 없다) */
+const fit = (text: string, sizes: [max: number, size: number][], min: number) =>
+  sizes.find(([max]) => [...text].length <= max)?.[1] ?? min;
+
+/** 특별 캐릭터 카드: 능력치 카드 모양, 하단에 "친구 N명이 만든 나" */
 export function SpecialStory({
   special,
   ownerName,
@@ -150,6 +165,7 @@ export function SpecialStory({
   site,
   title,
 }: {
+  /** 예전 리포트는 withCardStats(report)로 빈 칸을 채워서 넘긴다 */
   special: SpecialCharacter;
   ownerName: string;
   residentCount: number;
@@ -159,12 +175,49 @@ export function SpecialStory({
 }) {
   const [top, bottom] = SPECIAL_BG;
   const heading = title || specialTitle(special) || "우리 마을 이장님";
-  const charW = 560;
-  const rows: [string, string][] = [
-    ["유튜브 채널", choiceLabel(ROLE.channel, special.genre)],
-    ["말버릇", choiceLabel(ROLE.catchphrase, special.catchphrase)],
-    ["내년엔", choiceLabel(ROLE.wish2027, special.keyword2027)],
-  ];
+  const charW = 520;
+  const agreed = special.agreedCount ?? 0;
+  const shift = special.impression ?? null;
+  const abilities = special.abilities ?? null;
+  const left = 130;
+  const right = 950;
+
+  const impressionBox = (x: number, label: string, pick: TopChoice | null, questionId: QuestionId) => {
+    const answer = pick ? choiceText(questionId, pick.choiceId, ownerName) : "—";
+    const w = 360;
+    return (
+      <g>
+        <rect x={x} y={1050} width={w} height={180} rx={32} fill="#fff" />
+        <text x={x + 28} y={1098} fontSize={28} fontWeight={700} fill={MUTED}>
+          {label}
+        </text>
+        <text x={x + 28} y={1152} fontSize={fit(answer, [[8, 38], [10, 32]], 28)} fontWeight={900} fill={INK}>
+          {answer}
+        </text>
+        {pick && (
+          <>
+            <rect x={x + 28} y={1182} width={170} height={14} rx={7} fill={TRACK} />
+            <rect
+              x={x + 28}
+              y={1182}
+              width={(170 * pick.count) / Math.max(1, pick.answered)}
+              height={14}
+              rx={7}
+              fill="#F5A04A"
+            />
+            <text x={x + w - 28} y={1196} textAnchor="end" fontSize={26} fill={MUTED}>
+              {pick.answered}명 중 {pick.count}명
+            </text>
+          </>
+        )}
+      </g>
+    );
+  };
+
+  const barX = 205;
+  const barW = 670;
+  const warmth = abilities?.warmth ?? null;
+
   return (
     <Frame bg={top}>
       <defs>
@@ -172,56 +225,131 @@ export function SpecialStory({
           <stop offset="0" stopColor={top} />
           <stop offset="1" stopColor={bottom} />
         </linearGradient>
+        <linearGradient id="story-frame" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFD98A" />
+          <stop offset="0.5" stopColor="#F5A04A" />
+          <stop offset="1" stopColor="#F08A24" />
+        </linearGradient>
+        <radialGradient id="story-window" cx="0.5" cy="0.4" r="0.7">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="0.55" stopColor="#FFF1D6" />
+          <stop offset="1" stopColor="#FFD9A8" />
+        </radialGradient>
+        <linearGradient id="story-temp" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#BFE0FA" />
+          <stop offset="0.5" stopColor="#FFE7B8" />
+          <stop offset="1" stopColor="#F08A24" />
+        </linearGradient>
+        <linearGradient id="story-bar" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#F5A04A" />
+          <stop offset="1" stopColor="#F08A24" />
+        </linearGradient>
       </defs>
       <rect width={STORY.width} height={STORY.height} fill="url(#story-bg)" />
-      <rect x={60} y={60} width={960} height={1800} rx={64} fill="none" stroke="#fff" strokeWidth={14} />
 
-      <g textAnchor="middle">
-        <text x={540} y={210} fontSize={44} fontWeight={700} fill={INK} opacity={0.7}>
-          친구들이 본 {ownerName}
-        </text>
-        {/* 찰떡 문항 수. 0이거나 예전 리포트(값 없음)면 알약 칸째 숨긴다 */}
-        {(special.agreedCount ?? 0) > 0 && (
-          <>
-            <rect x={380} y={250} width={320} height={70} rx={35} fill={INK} />
-            <text x={540} y={298} fontSize={36} fontWeight={800} fill="#fff">
-              찰떡 {special.agreedCount}문항
-            </text>
-          </>
-        )}
-      </g>
+      {/* 카드 테두리와 속지 */}
+      <rect x={60} y={60} width={960} height={1800} rx={64} fill="url(#story-frame)" />
+      <rect x={84} y={84} width={912} height={1752} rx={46} fill="#FFF8EC" />
 
-      <g transform={`translate(${540 - charW / 2} 340)`}>
-        <Character parts={special.parts} size={charW} crown />
-      </g>
-
+      {/* 머리말: 연말 회고 + 칭호 + 찰떡 */}
+      <text x={left} y={175} fontSize={36} fontWeight={700} fill={MUTED}>
+        {CARD_YEAR} 한 해 동안 친구들이 본 {ownerName}
+      </text>
+      {agreed > 0 && (
+        <g textAnchor="middle">
+          <rect x={right - 150} y={130} width={150} height={62} rx={31} fill="#F08A24" />
+          <text x={right - 75} y={173} fontSize={32} fontWeight={800} fill="#fff">
+            찰떡 {agreed}
+          </text>
+        </g>
+      )}
       <text
-        x={540}
-        y={1230}
-        textAnchor="middle"
-        fontSize={heading.length > 9 ? 72 : 96}
+        x={left}
+        y={272}
+        fontSize={fit(heading, [[9, 80], [12, 64]], 54)}
         fontWeight={900}
         fill={INK}
       >
         {heading}
       </text>
 
-      {rows.map(([k, v], i) => {
-        const x = 110 + i * 300;
-        return (
-          <g key={k} textAnchor="middle">
-            <rect x={x} y={1300} width={260} height={180} rx={36} fill="#fff" opacity={0.85} />
-            <text x={x + 130} y={1360} fontSize={30} fill={INK} opacity={0.6}>
-              {k}
-            </text>
-            <text x={x + 130} y={1430} fontSize={v.length > 6 ? 34 : 44} fontWeight={900} fill={INK}>
-              {v}
-            </text>
-          </g>
-        );
-      })}
+      {/* 캐릭터 창 */}
+      <rect x={left} y={320} width={right - left} height={660} rx={40} fill="url(#story-window)" stroke="#F5C98A" strokeWidth={5} />
+      <g transform={`translate(${540 - charW / 2} 380)`}>
+        <Character parts={special.parts} size={charW} crown />
+      </g>
+      <rect x={right - 220} y={910} width={200} height={50} rx={25} fill="#fff" opacity={0.85} />
+      <text x={right - 120} y={944} textAnchor="middle" fontSize={26} fontWeight={700} fill={MUTED}>
+        친구 {residentCount}명
+      </text>
 
-      <Footer line1={`친구 ${residentCount}명이 만든 ${ownerName}`} site={site} y={1640} />
+      {/* 첫인상 → 지금 */}
+      {shift && (
+        <g>
+          <text x={left} y={1030} fontSize={30} fontWeight={800} fill={ACCENT}>
+            첫인상 → 지금
+          </text>
+          {impressionBox(left, "처음엔", shift.before, ROLE.impression)}
+          <text x={540} y={1158} textAnchor="middle" fontSize={56} fontWeight={900} fill="#F08A24">
+            →
+          </text>
+          {impressionBox(right - 360, "지금은", shift.after, ROLE.now)}
+        </g>
+      )}
+
+      {/* 성격 온도: 눈송이 ~ 해 */}
+      {warmth !== null && (
+        <g>
+          <text x={left} y={1300} fontSize={30} fontWeight={800} fill={ACCENT}>
+            성격 온도
+          </text>
+          <text x={right} y={1300} textAnchor="end" fontSize={34} fontWeight={900} fill={INK}>
+            {warmth}° · {warmthLabel(warmth)}
+          </text>
+          <g transform={`translate(${left} 1322) scale(2.4)`}>
+            <SnowGlyph />
+          </g>
+          <rect x={barX} y={1338} width={barW} height={26} rx={13} fill="url(#story-temp)" />
+          <circle
+            cx={barX + (barW * Math.min(100, Math.max(0, warmth))) / 100}
+            cy={1351}
+            r={24}
+            fill={ACCENT}
+            stroke="#fff"
+            strokeWidth={8}
+          />
+          <g transform={`translate(${right - 58} 1322) scale(2.4)`}>
+            <SunGlyph />
+          </g>
+        </g>
+      )}
+
+      {/* 능력치 */}
+      {abilities && (
+        <g>
+          <text x={left} y={1440} fontSize={30} fontWeight={800} fill={ACCENT}>
+            능력치
+          </text>
+          {ABILITY_ROWS.map(({ key, label }, i) => {
+            const y = 1480 + i * 62;
+            const value = abilities[key];
+            return (
+              <g key={key}>
+                <text x={left} y={y + 22} fontSize={32} fontWeight={800} fill={INK}>
+                  {label}
+                </text>
+                <rect x={285} y={y} width={560} height={26} rx={13} fill={TRACK} />
+                <rect x={285} y={y} width={(560 * value) / 100} height={26} rx={13} fill="url(#story-bar)" />
+                <text x={right} y={y + 25} textAnchor="end" fontSize={40} fontWeight={900} fill={INK}>
+                  {value}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      )}
+
+      <Footer line1={`친구 ${residentCount}명이 만든 ${ownerName}`} site={site} y={1720} />
     </Frame>
   );
 }
