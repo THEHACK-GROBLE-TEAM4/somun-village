@@ -12,6 +12,7 @@ import type {
   MayorHouseState,
   NewResident,
   Report,
+  ReportTeaser,
   Resident,
   Village,
 } from "@/lib/types";
@@ -201,6 +202,18 @@ export type ReportVersionInfo = {
   /** 분석 칭호 (분석이 없으면 null) */
   title: string | null;
 };
+
+/**
+ * 결제 전 맛보기 (주인만): 아직 안 연 리포트의 일부, 또는 다시 받으면 무엇이 몇 개 바뀌는지.
+ * 주민이 모자라거나 새 주민이 없으면 null
+ */
+export async function getReportTeaser(
+  villageId: string,
+  ownerToken: string,
+): Promise<ReportTeaser | null> {
+  const { teaser } = await ownerApi<{ teaser: ReportTeaser | null }>(villageId, "teaser", ownerToken);
+  return teaser;
+}
 
 /** 열린 리포트 버전 목록 (최신이 먼저) */
 export async function listReportVersions(

@@ -11,9 +11,10 @@ import {
   listReportVersions,
   type ReportVersionInfo,
 } from "@/lib/data";
-import type { Report } from "@/lib/types";
+import type { Report, ReportTeaser } from "@/lib/types";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 import { ReportView } from "./ReportView";
+import { LockedTeaser, ReportPreviewBlur, UpdateTeaserBox, useReportTeaser } from "./Teaser";
 
 type ReportState =
   | { status: "loading" }
@@ -27,28 +28,30 @@ const POLL_LIMIT_MS = 180_000;
 /** 지난 버전 목록과 "다시 받기" 안내 (리포트 위쪽) */
 function ReportVersionsBar({
   villageId,
+  ownerName,
   versions,
   selected,
   onSelect,
   newCount,
+  teaser,
 }: {
   villageId: string;
+  ownerName: string;
   versions: ReportVersionInfo[];
   selected: number;
   onSelect: (version: number) => void;
   newCount: number;
+  teaser: ReportTeaser | null;
 }) {
   return (
     <div className="flex flex-col gap-3">
       {newCount > 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-[#FFF4E6] p-4">
-          <p className="text-sm font-semibold break-keep">
-            지난 리포트 이후 새 주민 {newCount}명이 입주했어요
-          </p>
-          <LinkButton href={`/v/${villageId}/unlock`}>
-            리포트 다시 받기 · {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원
-          </LinkButton>
-        </div>
+        <UpdateTeaserBox
+          villageId={villageId}
+          ownerName={ownerName}
+          newCount={newCount}
+          teaser={teaser?.kind === "update" ? teaser : null}
+        />
       )}
       {versions.length > 1 && (
         <nav aria-label="리포트 버전" className="flex gap-2 overflow-x-auto pb-1">
@@ -94,6 +97,12 @@ function UnlockedReport({
 
   const latestReady =
     state.status === "ready" && state.report !== null && state.report.analysisStatus !== "pending";
+  // 방금 새 버전이 만들어졌을 수 있어서, 마을 정보가 아니라 불러온 최신 리포트의 주민 수로 계산한다
+  const newCount =
+    state.status === "ready" && state.report
+      ? Math.max(0, residentCount - state.report.residentCount)
+      : 0;
+  const teaser = useReportTeaser(villageId, ownerToken, latestReady && newCount > 0);
   useEffect(() => {
     if (!latestReady) return;
     let cancelled = false;
@@ -182,15 +191,15 @@ function UnlockedReport({
   if (state.report.analysisStatus === "pending") {
     return <WritingReport ownerName={ownerName} report={state.report} slow={slow} />;
   }
-  // 방금 새 버전이 만들어졌을 수 있어서, 마을 정보가 아니라 불러온 최신 리포트의 주민 수로 계산한다
-  const newCount = Math.max(0, residentCount - state.report.residentCount);
   const bar = (
     <ReportVersionsBar
       villageId={villageId}
+      ownerName={ownerName}
       versions={versions}
       selected={older?.version ?? state.report.version}
       onSelect={select}
       newCount={newCount}
+      teaser={teaser}
     />
   );
   if (older) {
@@ -248,6 +257,15 @@ function WritingReport({
 
 export function ReportGate({ villageId }: { villageId: string }) {
   const { state } = useOwnerVillage(villageId);
+  // 결제 전 맛보기: 주민이 다 모였고 아직 리포트를 안 연 주인에게만
+  const ready = state.status === "ready" ? state : null;
+  const teaser = useReportTeaser(
+    villageId,
+    ready?.ownerToken ?? null,
+    !!ready &&
+      ready.village.reportVersion === 0 &&
+      ready.village.residentCount >= MIN_RESIDENTS_FOR_REPORT,
+  );
 
   if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
@@ -308,6 +326,23 @@ export function ReportGate({ villageId }: { villageId: string }) {
           : "리포트를 열면 이장님이 마을 한가운데로 이사 와요."}
       </p>
 
+      {remaining === 0 && teaser?.kind === "locked" ? (
+        // 맛보기가 있으면: 일부 공개 → 흐린 본문 미리 보기(끝에 결제 버튼)
+        <>
+          <LockedTeaser teaser={teaser} ownerName={village.ownerName} />
+          <ReportPreviewBlur teaser={teaser} ownerName={village.ownerName} villageId={village.id} />
+        </>
+      ) : (
+        <ReportContents villageId={village.id} remaining={remaining} />
+      )}
+    </main>
+  );
+}
+
+/** 맛보기가 없을 때(주민이 모자라거나 아직 못 받았을 때) 리포트 구성 안내와 버튼 */
+function ReportContents({ villageId, remaining }: { villageId: string; remaining: number }) {
+  return (
+    <>
       <Card>
         <h2 className="font-semibold">리포트에 들어 있는 것</h2>
         <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-[#5A3E2B]">
@@ -319,14 +354,14 @@ export function ReportGate({ villageId }: { villageId: string }) {
       </Card>
 
       {remaining > 0 ? (
-        <LinkButton href={`/v/${village.id}/owner`}>
+        <LinkButton href={`/v/${villageId}/owner`}>
           주민 더 모집하기
         </LinkButton>
       ) : (
-        <LinkButton href={`/v/${village.id}/unlock`}>
+        <LinkButton href={`/v/${villageId}/unlock`}>
           {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원으로 리포트 열기
         </LinkButton>
       )}
-    </main>
+    </>
   );
 }

@@ -123,7 +123,10 @@ export type SpecialCharacter = {
   agreedCount?: number;
   /** 카드 "첫인상 → 지금": 두 문항의 최다 답과 그 답을 고른 친구 수 (예전 리포트는 undefined) */
   impression?: ImpressionShift | null;
-  /** 카드 성격 온도와 능력치 0~100 (예전 리포트는 undefined. lib/report/card.ts) */
+  /**
+   * 카드 성격 온도와 능력치. 저장하지 않고 화면에서 응답 분포로 계산한다 (lib/report/card.ts withCardStats).
+   * 2026-11-29 잠깐 저장된 예전 모양({warmth, energy, humor, grit})이 남아 있을 수 있지만 화면은 쓰지 않는다
+   */
   abilities?: Abilities | null;
 };
 
@@ -133,8 +136,11 @@ export type TopChoice = { choiceId: string; count: number; answered: number };
 /** 첫인상(q1) → 지금(q4) */
 export type ImpressionShift = { before: TopChoice | null; after: TopChoice | null };
 
-/** 카드 능력치 (0~100). warmth: 0 차가움 ~ 100 따뜻함 */
-export type Abilities = { warmth: number; energy: number; humor: number; grit: number };
+/** 능력치 후보 (카드에는 그 사람이 두드러진 3개만 나온다) */
+export type AbilityKey = "energy" | "humor" | "grit" | "leader" | "quirky" | "empathy" | "homebody";
+
+/** 카드 능력치. warmth: 성격 온도 0 차가움 ~ 100 따뜻함 (모든 카드 공통), top: 두드러진 능력치 3개 (0~100) */
+export type Abilities = { warmth: number; top: { key: AbilityKey; score: number }[] };
 
 /** 모두가 인정한 나 */
 export type ConsensusQuestion = {
@@ -181,6 +187,11 @@ export type Report = {
   /** 응원 한마디 전체 (q20, 필터 통과한 것만) */
   cheers: string[];
   /**
+   * 다시 받은 리포트(v2~)만: 지난 버전 이후 1등 답이 바뀐 객관식 문항.
+   * 첫 리포트와 이 필드가 생기기 전(2026-11-29)에 만든 리포트에는 없다(undefined)
+   */
+  changes?: ReportChange[];
+  /**
    * 분석 본문 (LLM이 위 집계만 근거로 쓴 글).
    * pending: 아직 없거나 쓰는 중 / ready: 있음 / failed: 실패 (화면은 집계만으로 된 기본 리포트를 보여 준다)
    */
@@ -193,6 +204,43 @@ export type Report = {
   analysisMs: number | null;
   createdAt: number;
 };
+
+/** 지난 리포트 이후 1등 답이 바뀐 문항 (before: 그때 1등, after: 지금 1등) */
+export type ReportChange = { questionId: QuestionId; before: string | null; after: string };
+
+/**
+ * 결제 전에 마을 주인에게 보여 주는 맛보기 (주인만 받는다).
+ * 답한 친구가 누구인지 짐작되지 않도록 주민이 MIN_RESIDENTS_FOR_REPORT명 이상일 때만 만든다.
+ * - locked: 아직 리포트를 안 연 마을. 실제 집계 중 일부만 공개하고 나머지는 잠근다
+ * - update: 리포트를 연 뒤 새 주민이 온 마을. 무엇이 바뀌었는지는 숨기고 몇 개가 바뀌었는지만
+ */
+export type ReportTeaser =
+  | {
+      kind: "locked";
+      residentCount: number;
+      /** 첫인상(q1) 1등 답. 지금(q4)은 잠근다 */
+      impression: TopChoice | null;
+      /** 필터를 통과한 응원 수와, 앞 몇 글자만 자른 미리보기 (최대 2개) */
+      cheerCount: number;
+      cheerPreviews: string[];
+      /** 친구들 의견이 가장 팽팽하게 갈린 문항 (답은 잠근다) */
+      mysteryQuestionId: QuestionId | null;
+      /** 친구 절반 넘게 같은 답을 고른 문항 수 */
+      agreedCount: number;
+      /** 리포트 분량 안내용: 통계가 있는 객관식 문항 수, 명장면 수 */
+      statsCount: number;
+      sceneCount: number;
+    }
+  | {
+      kind: "update";
+      /** 지난 리포트 이후 새 주민 수 */
+      newResidents: number;
+      /** 1등 답이 바뀐 문항 수와 그 문항들 (답은 잠근다) */
+      changedCount: number;
+      changedQuestionIds: QuestionId[];
+      /** 새 주민이 남긴 응원 수 (필터 통과한 것만) */
+      newCheers: number;
+    };
 
 /** 리포트 분석 본문. 존댓말 분석체, 모든 해석에 집계 숫자를 근거로 단다 */
 export type ReportAnalysis = {

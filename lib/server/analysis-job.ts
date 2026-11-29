@@ -8,9 +8,9 @@
  * 백그라운드 함수도 이 파일을 불러오므로 "server-only" 를 쓰지 않는다 (Next 밖에서는 그 패키지가 오류를 낸다).
  * 여기서 불러오는 lib/server 파일(store·llm)도 같은 이유로 "server-only" 를 쓰지 않는다.
  */
-import { abilitiesFromStats } from "@/lib/report/card";
+import { ABILITY_LABEL, abilitiesFromStats, allAbilityScores } from "@/lib/report/card";
 import { choiceText, DOMAIN_LABEL, questionText } from "@/lib/report/labels";
-import type { Abilities, Domain, QuestionId, Report } from "@/lib/types";
+import type { AbilityKey, Domain, QuestionId, Report } from "@/lib/types";
 import { analysisWithLlm, llmEnabled } from "./llm";
 import { getStore } from "./store";
 
@@ -51,14 +51,17 @@ export async function runAnalysis(villageId: string, version: number): Promise<v
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 /** 특별 카드에 나오는 능력치. 본문이 카드 숫자와 어긋나지 않게 같이 넘긴다 */
-function cardAbilities(abilities: Abilities | null): Record<string, unknown> {
+function cardAbilities(stats: Report["stats"]): Record<string, unknown> {
+  const abilities = abilitiesFromStats(stats);
   if (!abilities) return {};
+  const label = (key: string) => ABILITY_LABEL[key as AbilityKey];
   return {
     "카드 능력치 (0~100, 답마다 정해 둔 점수의 평균)": {
       "성격 온도 (0 차가움 ~ 100 따뜻함)": abilities.warmth,
-      "텐션": abilities.energy,
-      "웃음": abilities.humor,
-      "갓생력": abilities.grit,
+      "카드에 나온 두드러진 능력치": Object.fromEntries(abilities.top.map((a) => [label(a.key), a.score])),
+      "전체 능력치": Object.fromEntries(
+        Object.entries(allAbilityScores(stats)).map(([key, score]) => [label(key), score]),
+      ),
     },
   };
 }
@@ -93,7 +96,7 @@ function analysisInput(report: Report, ownerName: string): Record<string, unknow
       ]),
     ),
     "전체 일치도": percent(sc.overallMatch),
-    ...cardAbilities(sc.abilities ?? abilitiesFromStats(report.stats)),
+    ...cardAbilities(report.stats),
     "의견이 갈린 문항": report.splitQuestions.map((s) => ({
       "문항": questionText(s.questionId, ownerName),
       "상위 응답": s.top.map((t) => ({

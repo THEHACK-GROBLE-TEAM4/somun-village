@@ -277,9 +277,18 @@ export function VillageView({ villageId }: { villageId: string }) {
         <Link href={`/v/${villageId}/join`} className="btn-secondary">
           이 마을에 내 캐릭터 보내기
         </Link>
-        <Link href="/" className="py-2 text-center text-sm opacity-60">
-          나도 마을 만들기
-        </Link>
+
+        {/* 구경 온 친구를 새 마을 주인으로: 설문 완료 화면의 "내 마을도 만들어 볼래요?" 카드와 같은 모양 */}
+        <div className="mt-4 flex flex-col gap-2 rounded-3xl bg-white p-5">
+          <p className="text-base font-bold">친구들 눈에 나는 어떤 캐릭터일까?</p>
+          <p className="text-xs leading-relaxed opacity-60">
+            내 마을을 만들고 링크를 보내면 친구들이 내 캐릭터를 그려 줘요. 주민이{" "}
+            {MIN_RESIDENTS_FOR_REPORT}명 모이면 친구들이 본 나를 분석한 리포트도 열 수 있어요.
+          </p>
+          <Link href="/" className="btn-primary">
+            나도 마을 만들기
+          </Link>
+        </div>
       </div>
 
       {selected && <ProfileCard resident={selected} onClose={() => setSelected(null)} />}

@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
-import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
-import { withCardStats } from "./card.ts";
+import {
+  buildReport,
+  cheerPreview,
+  domainOf,
+  lockedTeaser,
+  topAnswerChanges,
+  updateTeaser,
+  type ReportInput,
+} from "./aggregate.ts";
+import { ABILITY_MIN_QUESTIONS, ABILITY_WEIGHTS, abilitiesFromStats, withCardStats } from "./card.ts";
 
 const parts = (body: string, eyes = "gentle"): Parts => ({
   body,
@@ -294,29 +302,140 @@ test("첫인상 → 지금: 각 문항의 최다 답과 그 답을 고른 친구
   assert.equal(buildReport("v1", 1, [], 0).specialCharacter.impression, null);
 });
 
+/** 문항별 답 열 → 카드 능력치 (저장하지 않고 분포로 계산) */
+const abilitiesOf = (columns: Record<string, (string | undefined)[]>) =>
+  abilitiesFromStats(buildReport("v1", 1, residentsFrom(columns), 0).stats);
+
 test("성격 온도: 다정한 답이 많으면 따뜻하고, 차가운 답이 많으면 차갑다", () => {
-  // 능력치 넷이 모두 계산되도록 갓생력 문항(q15)도 넣는다
-  const warm = card({ q1: ["gentle", "gentle"], q4: ["warm", "warm"], q7: ["empathy", "empathy"], q15: ["chaos", "chaos"] });
-  const cold = card({ q1: ["chic", "chic"], q5: ["ghost", "ghost"], q9: ["cool", "cool"], q15: ["chaos", "chaos"] });
-  assert.equal(warm.abilities?.warmth, 100);
-  assert.equal(cold.abilities?.warmth, 3);
-  assert.ok(warm.abilities && cold.abilities && warm.abilities.warmth > cold.abilities.warmth);
-});
-
-test("능력치는 표에 있는 답만 평균 내고, 계산할 답이 없으면 비어 있다", () => {
-  // humor: q1 quirky 1, q4 funny 1, q14 can_do 0.2, q11 survivor 0.2 (q8은 웃음표에 없음)
-  const sc = card({ q1: ["quirky"], q4: ["funny"], q14: ["can_do"], q11: ["survivor"], q8: ["flat"] });
-  assert.equal(sc.abilities?.humor, Math.round(((1 + 1 + 0.2 + 0.2) / 4) * 100));
+  const warm = abilitiesOf({ q1: ["gentle", "gentle"], q4: ["warm", "warm"], q7: ["empathy", "empathy"] });
+  const cold = abilitiesOf({ q1: ["chic", "chic"], q5: ["ghost", "ghost"], q9: ["cool", "cool"] });
+  assert.equal(warm?.warmth, 100);
+  assert.equal(cold?.warmth, 3);
   // q4 "same"(첫인상 그대로)은 온도표에 없어서 뺀다
-  const same = card({ q1: ["gentle"], q4: ["same"], q11: ["leader"], q12: ["workout"] });
-  assert.equal(same.abilities?.warmth, 100);
-  assert.equal(card({ q3: ["cat", "dog"] }).abilities, null);
+  assert.equal(abilitiesOf({ q1: ["gentle"], q4: ["same"] })?.warmth, 100);
 });
 
-test("예전 리포트(카드 칸 없음)는 분포로 같은 값을 다시 계산한다", () => {
+test("능력치 후보는 모두 근거 문항이 충분하다 (한두 명 답에 크게 흔들리지 않게)", () => {
+  for (const [key, table] of Object.entries(ABILITY_WEIGHTS)) {
+    assert.ok(Object.keys(table).length >= ABILITY_MIN_QUESTIONS, key);
+  }
+});
+
+test("카드에는 평소보다 두드러진 능력치 3개만, 사람마다 다르게 나온다", () => {
+  const homebody = abilitiesOf({
+    q5: ["ghost", "ghost", "ghost"],
+    q11: ["napping", "napping", "napping"],
+    q13: ["homebody", "homebody", "homebody"],
+    q14: ["go_home", "go_home", "go_home"],
+    q18: ["rest", "rest", "rest"],
+  });
+  assert.equal(homebody?.top.length, 3);
+  assert.equal(homebody?.top[0].key, "homebody");
+
+  const leader = abilitiesOf({
+    q7: ["solution", "solution", "solution"],
+    q10: ["charisma", "charisma", "charisma"],
+    q11: ["leader", "leader", "leader"],
+    q17: ["role_model", "role_model", "role_model"],
+  });
+  assert.equal(leader?.top[0].key, "leader");
+  assert.notDeepEqual(
+    homebody?.top.map((a) => a.key),
+    leader?.top.map((a) => a.key),
+  );
+  // 같은 답이면 늘 같은 결과
+  assert.deepEqual(
+    abilitiesOf({ q7: ["solution"], q10: ["charisma"], q11: ["leader"], q17: ["role_model"] })?.top.map((a) => a.key),
+    leader?.top.map((a) => a.key),
+  );
+});
+
+test("계산할 답이 없으면 능력치는 비어 있다", () => {
+  assert.equal(abilitiesOf({ q3: ["cat", "dog"] }), null);
+  assert.equal(abilitiesFromStats({}), null);
+});
+
+test("카드 칸은 분포로 채운다: 예전 리포트의 첫인상, 저장된 예전 모양 능력치는 무시하고 다시 계산", () => {
   const report = buildReport("v1", 1, residentsFrom({ q1: ["chic", "bright"], q4: ["funny", "funny"] }), 0);
-  const { impression, abilities, ...old } = report.specialCharacter;
-  const filled = withCardStats({ specialCharacter: old, stats: report.stats });
+  const { impression, ...old } = report.specialCharacter;
+  const stale = { ...old, abilities: { warmth: 1, energy: 2, humor: 3, grit: 4 } } as unknown as typeof old;
+  const filled = withCardStats({ specialCharacter: stale, stats: report.stats });
   assert.deepEqual(filled.impression, impression);
-  assert.deepEqual(filled.abilities, abilities);
+  assert.deepEqual(filled.abilities, abilitiesFromStats(report.stats));
+});
+
+test("다시 받기: 새 주민 때문에 1등 답이 바뀐 문항만 고른다", () => {
+  const residents = [
+    resident("a", { q1: "chic", q5: "ghost", q9: "kind" }),
+    resident("b", { q1: "chic", q5: "reactor", q9: "kind" }),
+    // 여기까지가 지난 리포트 (q5 는 동점이라 먼저 나온 ghost 가 1등)
+    resident("c", { q1: "gentle", q5: "reactor", q9: "kind", q6: "hold" }),
+  ];
+  assert.deepEqual(topAnswerChanges(residents, 2), [
+    { questionId: "q5", before: "ghost", after: "reactor" },
+    { questionId: "q6", before: null, after: "hold" },
+  ]);
+  // 새 주민이 없으면 바뀐 것도 없다
+  assert.deepEqual(topAnswerChanges(residents, 3), []);
+});
+
+test("다시 받기 맛보기: 바뀐 문항 수·새 주민·새 응원 (답은 담지 않는다)", () => {
+  const residents = [
+    resident("a", { q5: "ghost", q20: "화이팅" }),
+    resident("b", { q5: "reactor", q20: "고마워" }),
+    resident("c", { q5: "reactor", q20: "사랑해" }),
+    resident("d", { q5: "reactor", q20: "걸러진 글" }, { cheerOk: false }),
+  ];
+  const teaser = updateTeaser(residents, 2);
+  assert.deepEqual(teaser, {
+    kind: "update",
+    newResidents: 2,
+    changedCount: 1,
+    changedQuestionIds: ["q5"],
+    newCheers: 1,
+  });
+  assert.ok(!JSON.stringify(teaser).includes("reactor"));
+});
+
+test("결제 전 맛보기: 첫인상 1등만 공개하고 응원은 앞 몇 글자만", () => {
+  const report = buildReport(
+    "v1",
+    0,
+    [
+      resident("a", { q1: "chic", q4: "warm", q20: "올해 진짜 고생 많았어 내년엔 더 잘 될 거야" }),
+      resident("b", { q1: "chic", q4: "funny", q20: "밥 사" }),
+      resident("c", { q1: "gentle", q4: "warm" }),
+    ],
+    0,
+  );
+  const teaser = lockedTeaser(report);
+  assert.equal(teaser.residentCount, 3);
+  assert.deepEqual(teaser.impression, { choiceId: "chic", count: 2, answered: 3 });
+  assert.equal(teaser.cheerCount, 2);
+  assert.deepEqual(teaser.cheerPreviews, ["올해 진", "밥"]);
+  assert.equal(teaser.statsCount, 2);
+  assert.equal(teaser.sceneCount, 0);
+  // 지금(q4) 답은 잠근다
+  assert.ok(!JSON.stringify(teaser).includes("warm"));
+});
+
+test("응원 미리보기는 짧은 글도 한 글자만, 긴 글도 네 글자까지", () => {
+  assert.equal(cheerPreview("ㅋ"), "ㅋ");
+  assert.equal(cheerPreview("  밥 사  "), "밥");
+  assert.equal(cheerPreview("가나다라마바사아자차카타파하"), "가나다");
+  assert.equal(cheerPreview("가".repeat(40)), "가가가가");
+});
+
+test("결제 전 맛보기: 첫인상이 모두 달라 1등이 없으면 첫인상은 보여 주지 않는다", () => {
+  const report = buildReport(
+    "v1",
+    0,
+    [
+      resident("a", { q1: "chic" }),
+      resident("b", { q1: "gentle" }),
+      resident("c", { q1: "smart" }),
+    ],
+    0,
+  );
+  assert.equal(lockedTeaser(report).impression, null);
 });

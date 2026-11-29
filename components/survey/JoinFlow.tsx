@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { NotifyOwnerCard } from "@/app/_components/NotifyOwnerCard";
 import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
@@ -312,7 +313,7 @@ function TextAnswer({
           {length}/{maxLength}
         </span>
       </div>
-      <p className="text-xs opacity-50">욕이나 비방은 저장되지 않아요. 안 써도 괜찮아요.</p>
+      <p className="text-xs opacity-50">욕이나 너무 심한 말은 저장되지 않아요. 안 써도 괜찮아요.</p>
       <button type="submit" className="btn-primary">
         {label}
       </button>
@@ -497,6 +498,8 @@ function Done({
           마을 보러 가기
         </Link>
       </div>
+      {/* 주인에게 입주 알리기: 리포트 조건을 채운 순간 주인을 다시 불러온다 */}
+      <NotifyOwnerCard villageId={villageId} owner={owner} />
       <div className="mt-4 flex w-full flex-col gap-2 rounded-3xl bg-white p-5">
         <p className="text-sm font-bold">내 마을도 만들어 볼래요?</p>
         <p className="text-xs opacity-60">링크를 보내면 친구들이 내 캐릭터를 만들어 줘요.</p>
