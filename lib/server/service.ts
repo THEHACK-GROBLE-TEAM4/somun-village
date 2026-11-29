@@ -2,13 +2,20 @@ import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
 import { checkoutUrl, type Order } from "@/lib/payment/groble";
-import { buildReport, type ReportInput } from "@/lib/report/aggregate";
+import {
+  buildReport,
+  lockedTeaser,
+  topAnswerChanges,
+  updateTeaser,
+  type ReportInput,
+} from "@/lib/report/aggregate";
 import type {
   Answers,
   CharacterText,
   Parts,
   QuestionId,
   Report,
+  ReportTeaser,
   Resident,
   Village,
 } from "@/lib/types";
@@ -319,20 +326,14 @@ export async function getReport(
   let created = false;
   if (!report) {
     // 새 버전(첫 리포트 또는 재분석)은 그때까지 쌓인 응답 전체로 처음부터 만든다
-    const [residents, privates] = await Promise.all([
-      store.listResidents(villageId),
-      store.listResidentPrivates(villageId),
-    ]);
-    const inputs: ReportInput[] = residents
-      .filter((r) => privates[r.id])
-      .map((r) => ({
-        id: r.id,
-        parts: r.parts,
-        answers: privates[r.id].answers,
-        scene: r.scene,
-        cheerOk: privates[r.id].cheerOk,
-      }));
+    const inputs = await loadReportInputs(villageId);
     const built = buildReport(villageId, village.reportVersion, inputs, Date.now());
+    if (village.reportVersion > 1) {
+      // 다시 받은 리포트: 지난 버전 이후 1등 답이 바뀐 문항 (결제 전 맛보기에서 "N개 바뀌었어요"라고 한 것)
+      const previous = await store.getReport(villageId, village.reportVersion - 1);
+      const beforeCount = previous?.residentCount ?? village.reportResidentCount;
+      if (beforeCount != null) built.changes = topAnswerChanges(inputs, beforeCount);
+    }
     // LLM 키가 없으면 분석을 쓸 수 없으니 처음부터 기본 리포트로 둔다
     if (!llmEnabled()) built.analysisStatus = "failed";
     report = await store.saveReportOnce(built);
@@ -346,6 +347,51 @@ export async function getReport(
     });
   }
   return normalizeReport(report);
+}
+
+/** 리포트 집계에 넣을 주민 (입주 순, 응답이 있는 주민만) */
+async function loadReportInputs(villageId: string): Promise<ReportInput[]> {
+  const store = await getStore();
+  const [residents, privates] = await Promise.all([
+    store.listResidents(villageId),
+    store.listResidentPrivates(villageId),
+  ]);
+  return residents
+    .filter((r) => privates[r.id])
+    .map((r) => ({
+      id: r.id,
+      parts: r.parts,
+      answers: privates[r.id].answers,
+      scene: r.scene,
+      cheerOk: privates[r.id].cheerOk,
+    }));
+}
+
+/**
+ * 결제 전 맛보기 (주인만). 저장하지 않고 열 때마다 지금 응답으로 계산한다.
+ * 주민이 MIN_RESIDENTS_FOR_REPORT명보다 적거나, 리포트를 연 뒤 새 주민이 없으면 null
+ */
+export async function getReportTeaser(
+  villageId: string,
+  cred: OwnerCred,
+): Promise<ReportTeaser | null> {
+  await requireOwner(villageId, cred);
+  const store = await getStore();
+  const village = await store.getVillage(villageId);
+  if (!village) throw new AppError("마을을 찾을 수 없어요.", 404);
+  if (village.residentCount < MIN_RESIDENTS_FOR_REPORT) return null;
+
+  if (village.reportVersion < 1) {
+    const inputs = await loadReportInputs(villageId);
+    if (inputs.length < MIN_RESIDENTS_FOR_REPORT) return null;
+    return lockedTeaser(buildReport(villageId, 0, inputs, Date.now()));
+  }
+
+  const beforeCount = village.reportResidentCount;
+  if (beforeCount == null || village.residentCount <= beforeCount) return null;
+  const inputs = await loadReportInputs(villageId);
+  if (inputs.length <= beforeCount) return null;
+  return updateTeaser(inputs, beforeCount);
 }
 
 /** 열린 리포트 버전 목록 (최신이 먼저). 아직 만들지 않은 최신 버전은 빠질 수 있다 */

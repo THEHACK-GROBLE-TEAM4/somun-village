@@ -4,6 +4,7 @@ import {
   AppError,
   checkOwner,
   getReport,
+  getReportTeaser,
   linkVillage,
   listReportVersions,
   redeemCode,
@@ -29,6 +30,8 @@ export async function POST(
         return { village: await redeemCode(villageId, cred, code) };
       case "report":
         return { report: await getReport(villageId, cred, version) };
+      case "teaser":
+        return { teaser: await getReportTeaser(villageId, cred) };
       case "reports":
         return listReportVersions(villageId, cred);
       case "analyze":

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
-import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
+import {
+  buildReport,
+  cheerPreview,
+  domainOf,
+  lockedTeaser,
+  topAnswerChanges,
+  updateTeaser,
+  type ReportInput,
+} from "./aggregate.ts";
 import { ABILITY_MIN_QUESTIONS, ABILITY_WEIGHTS, abilitiesFromStats, withCardStats } from "./card.ts";
 
 const parts = (body: string, eyes = "gentle"): Parts => ({
@@ -354,4 +362,80 @@ test("카드 칸은 분포로 채운다: 예전 리포트의 첫인상, 저장�
   const filled = withCardStats({ specialCharacter: stale, stats: report.stats });
   assert.deepEqual(filled.impression, impression);
   assert.deepEqual(filled.abilities, abilitiesFromStats(report.stats));
+});
+
+test("다시 받기: 새 주민 때문에 1등 답이 바뀐 문항만 고른다", () => {
+  const residents = [
+    resident("a", { q1: "chic", q5: "ghost", q9: "kind" }),
+    resident("b", { q1: "chic", q5: "reactor", q9: "kind" }),
+    // 여기까지가 지난 리포트 (q5 는 동점이라 먼저 나온 ghost 가 1등)
+    resident("c", { q1: "gentle", q5: "reactor", q9: "kind", q6: "hold" }),
+  ];
+  assert.deepEqual(topAnswerChanges(residents, 2), [
+    { questionId: "q5", before: "ghost", after: "reactor" },
+    { questionId: "q6", before: null, after: "hold" },
+  ]);
+  // 새 주민이 없으면 바뀐 것도 없다
+  assert.deepEqual(topAnswerChanges(residents, 3), []);
+});
+
+test("다시 받기 맛보기: 바뀐 문항 수·새 주민·새 응원 (답은 담지 않는다)", () => {
+  const residents = [
+    resident("a", { q5: "ghost", q20: "화이팅" }),
+    resident("b", { q5: "reactor", q20: "고마워" }),
+    resident("c", { q5: "reactor", q20: "사랑해" }),
+    resident("d", { q5: "reactor", q20: "걸러진 글" }, { cheerOk: false }),
+  ];
+  const teaser = updateTeaser(residents, 2);
+  assert.deepEqual(teaser, {
+    kind: "update",
+    newResidents: 2,
+    changedCount: 1,
+    changedQuestionIds: ["q5"],
+    newCheers: 1,
+  });
+  assert.ok(!JSON.stringify(teaser).includes("reactor"));
+});
+
+test("결제 전 맛보기: 첫인상 1등만 공개하고 응원은 앞 몇 글자만", () => {
+  const report = buildReport(
+    "v1",
+    0,
+    [
+      resident("a", { q1: "chic", q4: "warm", q20: "올해 진짜 고생 많았어 내년엔 더 잘 될 거야" }),
+      resident("b", { q1: "chic", q4: "funny", q20: "밥 사" }),
+      resident("c", { q1: "gentle", q4: "warm" }),
+    ],
+    0,
+  );
+  const teaser = lockedTeaser(report);
+  assert.equal(teaser.residentCount, 3);
+  assert.deepEqual(teaser.impression, { choiceId: "chic", count: 2, answered: 3 });
+  assert.equal(teaser.cheerCount, 2);
+  assert.deepEqual(teaser.cheerPreviews, ["올해 진", "밥"]);
+  assert.equal(teaser.statsCount, 2);
+  assert.equal(teaser.sceneCount, 0);
+  // 지금(q4) 답은 잠근다
+  assert.ok(!JSON.stringify(teaser).includes("warm"));
+});
+
+test("응원 미리보기는 짧은 글도 한 글자만, 긴 글도 네 글자까지", () => {
+  assert.equal(cheerPreview("ㅋ"), "ㅋ");
+  assert.equal(cheerPreview("  밥 사  "), "밥");
+  assert.equal(cheerPreview("가나다라마바사아자차카타파하"), "가나다");
+  assert.equal(cheerPreview("가".repeat(40)), "가가가가");
+});
+
+test("결제 전 맛보기: 첫인상이 모두 달라 1등이 없으면 첫인상은 보여 주지 않는다", () => {
+  const report = buildReport(
+    "v1",
+    0,
+    [
+      resident("a", { q1: "chic" }),
+      resident("b", { q1: "gentle" }),
+      resident("c", { q1: "smart" }),
+    ],
+    0,
+  );
+  assert.equal(lockedTeaser(report).impression, null);
 });

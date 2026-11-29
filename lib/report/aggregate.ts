@@ -12,6 +12,8 @@ import type {
   Parts,
   QuestionId,
   Report,
+  ReportChange,
+  ReportTeaser,
   SplitQuestion,
 } from "../types.ts";
 import { DOMAIN_OF, FREE_TEXT_QUESTIONS, ROLE } from "../survey/roles.ts";
@@ -283,5 +285,78 @@ export function buildReport(
     analysisFinishedAt: null,
     analysisMs: null,
     createdAt: now,
+  };
+}
+
+/** 객관식 문항별 1등 답 (동점이면 먼저 나온 답). buildReport 의 최다 응답과 같은 규칙 */
+export function topAnswers(residents: ReportInput[]): Map<QuestionId, string> {
+  const ids = new Set<QuestionId>();
+  for (const r of residents) {
+    for (const id of Object.keys(r.answers) as QuestionId[]) if (isObjective(id)) ids.add(id);
+  }
+  const tops = new Map<QuestionId, string>();
+  for (const id of [...ids].sort((a, b) => questionNumber(a) - questionNumber(b))) {
+    const top = modeOf(countValues(residents.map((r) => r.answers[id])));
+    if (top) tops.set(id, top);
+  }
+  return tops;
+}
+
+/**
+ * 지난 리포트(입주 순 앞 beforeCount명) 이후 1등 답이 바뀐 문항. 문항 번호 순.
+ * 리포트는 입주 순 주민 전체로 만들고 주민은 늘기만 하므로, 앞 beforeCount명 = 지난 리포트를 만든 주민이다
+ */
+export function topAnswerChanges(residents: ReportInput[], beforeCount: number): ReportChange[] {
+  const before = topAnswers(residents.slice(0, Math.max(0, beforeCount)));
+  const changes: ReportChange[] = [];
+  for (const [questionId, after] of topAnswers(residents)) {
+    const was = before.get(questionId) ?? null;
+    if (was !== after) changes.push({ questionId, before: was, after });
+  }
+  return changes;
+}
+
+/** 응원 미리보기: 앞 몇 글자만 (전체의 1/4, 최대 4자). 나머지는 화면에서 가린다 */
+export function cheerPreview(cheer: string): string {
+  const chars = [...cheer.trim()];
+  return chars.slice(0, Math.min(4, Math.max(1, Math.floor(chars.length / 4)))).join("");
+}
+
+/**
+ * 첫인상 맛보기를 보여 줄 최소 인원. 3명이 모두 다른 답이면 "1등"이 그냥 먼저 나온 답이라
+ * "3명 중 1명이 이렇게 답했어요"는 미끼로도 약하고 1등처럼 보이게 해서 안 보여 준다
+ */
+export const TEASER_IMPRESSION_MIN_COUNT = 2;
+
+/** 결제 전 맛보기 (아직 리포트를 안 연 마을). report 는 지금 응답으로 만든(저장하지 않은) 리포트 */
+export function lockedTeaser(report: Report): Extract<ReportTeaser, { kind: "locked" }> {
+  const sc = report.specialCharacter;
+  const before = sc.impression?.before ?? null;
+  return {
+    kind: "locked",
+    residentCount: report.residentCount,
+    impression: before && before.count >= TEASER_IMPRESSION_MIN_COUNT ? before : null,
+    cheerCount: report.cheers.length,
+    cheerPreviews: report.cheers.slice(0, 2).map(cheerPreview),
+    mysteryQuestionId: sc.mystery?.questionId ?? null,
+    agreedCount: sc.agreedCount ?? 0,
+    statsCount: Object.keys(report.stats).length,
+    sceneCount: report.scenes.length,
+  };
+}
+
+/** 다시 받기 맛보기 (리포트를 연 뒤 새 주민이 온 마을). 바뀐 답은 알려 주지 않는다 */
+export function updateTeaser(
+  residents: ReportInput[],
+  beforeCount: number,
+): Extract<ReportTeaser, { kind: "update" }> {
+  const changes = topAnswerChanges(residents, beforeCount);
+  const newcomers = residents.slice(Math.max(0, beforeCount));
+  return {
+    kind: "update",
+    newResidents: newcomers.length,
+    changedCount: changes.length,
+    changedQuestionIds: changes.map((c) => c.questionId),
+    newCheers: newcomers.filter((r) => r.cheerOk && r.answers[ROLE.cheer]).length,
   };
 }

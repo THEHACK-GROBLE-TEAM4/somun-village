@@ -49,6 +49,33 @@ function splitLine(s: SplitQuestion, name: string) {
   return s.top.map((t) => `「${choiceText(s.questionId, t.choiceId, name)}」 ${t.count}명`).join(" · ");
 }
 
+/** 다시 받은 리포트(v2~): 지난 버전 이후 1등 답이 바뀐 질문 */
+function ChangesSection({ report, ownerName }: { report: Report; ownerName: string }) {
+  const changes = report.changes;
+  if (report.version < 2 || !changes) return null;
+  return (
+    <Section title={`v${report.version - 1} 이후 달라진 점`}>
+      {changes.length === 0 ? (
+        <p className="text-sm text-[#7A6250] break-keep">
+          1등 답이 바뀐 질문은 없어요. 새 주민들의 답은 통계와 분석에 더해졌어요.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {changes.map((c) => (
+            <li key={c.questionId} className="flex flex-col gap-1 rounded-2xl bg-[#FFF4E6] px-4 py-3">
+              <p className="text-sm text-[#7A6250] break-keep">{questionText(c.questionId, ownerName)}</p>
+              <p className="text-[15px] font-semibold break-keep">
+                {c.before ? `「${choiceText(c.questionId, c.before, ownerName)}」` : "(답 없음)"} → 「
+                {choiceText(c.questionId, c.after, ownerName)}」
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 /** 분석 본문이 없을 때(실패·LLM 없음) 집계만으로 보여 주는 기본 리포트 */
 function FallbackBody({ report, ownerName }: { report: Report; ownerName: string }) {
   const sc = report.specialCharacter;
@@ -135,6 +162,8 @@ export function ReportView({
         title={analysis?.title}
         className="flex h-13 w-full items-center justify-center rounded-2xl border-2 border-[#EFE4D6] bg-white px-4 text-base font-bold text-[#5A3E2B] transition active:translate-y-0.5 disabled:opacity-40"
       />
+
+      <ChangesSection report={report} ownerName={ownerName} />
 
       {analysis ? (
         <>

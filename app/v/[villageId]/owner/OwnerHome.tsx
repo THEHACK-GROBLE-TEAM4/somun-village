@@ -4,13 +4,24 @@ import { CopyField } from "@/app/_components/CopyField";
 import { GoogleLoginButton } from "@/app/_components/GoogleLoginButton";
 import { LinkAccountCard } from "@/app/_components/LinkAccountCard";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
-import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { newResidentsSinceReport } from "@/lib/data";
 import { ACCOUNT_OWNER, joinPath, ownerPath } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
+import { UpdateTeaserBox, useReportTeaser } from "../report/Teaser";
 
 export function OwnerHome({ villageId }: { villageId: string }) {
   const { state, reload } = useOwnerVillage(villageId);
+  // 주민이 다 모였거나(결제 전) 새 주민이 왔을 때(다시 받기) 맛보기를 미리 받아 둔다
+  const ready = state.status === "ready" ? state : null;
+  const teaser = useReportTeaser(
+    villageId,
+    ready?.ownerToken ?? null,
+    !!ready &&
+      (ready.village.reportVersion === 0
+        ? ready.village.residentCount >= MIN_RESIDENTS_FOR_REPORT
+        : newResidentsSinceReport(ready.village) > 0),
+  );
 
   if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
@@ -84,6 +95,11 @@ export function OwnerHome({ villageId }: { villageId: string }) {
               ? `${remaining}명만 더 모이면 이장님 집 공사를 시작해요.`
               : "이장님 집이 공사 중이에요. 리포트를 열면 완공돼요."}
         </p>
+        {!unlocked && teaser?.kind === "locked" && teaser.cheerCount > 0 && (
+          <p className="mt-1 text-sm font-semibold text-[#A0560E] break-keep">
+            친구들이 남긴 응원 {teaser.cheerCount}개가 리포트에서 기다리고 있어요
+          </p>
+        )}
         <div className="mt-4 flex flex-col gap-2">
           <LinkButton href={`/v/${village.id}`} variant="secondary">
             마을 구경하기
@@ -95,14 +111,12 @@ export function OwnerHome({ villageId }: { villageId: string }) {
             {unlocked ? `리포트 보기 (v${village.reportVersion})` : "리포트 확인하기"}
           </LinkButton>
           {newCount > 0 && (
-            <>
-              <p className="mt-1 text-sm font-semibold text-[#A0560E] break-keep">
-                지난 리포트 이후 새 주민 {newCount}명! 모두의 답으로 리포트를 다시 받을 수 있어요.
-              </p>
-              <LinkButton href={`/v/${village.id}/unlock`}>
-                리포트 다시 받기 · {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원
-              </LinkButton>
-            </>
+            <UpdateTeaserBox
+              villageId={village.id}
+              ownerName={village.ownerName}
+              newCount={newCount}
+              teaser={teaser?.kind === "update" ? teaser : null}
+            />
           )}
         </div>
       </Card>
