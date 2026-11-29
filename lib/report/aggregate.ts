@@ -15,7 +15,7 @@ import type {
   SplitQuestion,
 } from "../types.ts";
 import { DOMAIN_OF, FREE_TEXT_QUESTIONS, ROLE } from "../survey/roles.ts";
-import { abilitiesFromStats, impressionFromStats } from "./card.ts";
+import { impressionFromStats } from "./card.ts";
 
 export { FREE_TEXT_QUESTIONS };
 
@@ -267,7 +267,6 @@ export function buildReport(
       mystery,
       agreedCount,
       impression: impressionFromStats(stats),
-      abilities: abilitiesFromStats(stats),
     },
     stats,
     firstImpression: { before: modeAnswer(ROLE.impression), after: modeAnswer(ROLE.now) },

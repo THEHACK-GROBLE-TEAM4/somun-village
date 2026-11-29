@@ -1,12 +1,12 @@
 /**
  * 특별 캐릭터 카드 (담당: B). 데이터는 A의 리포트(report.specialCharacter)를 그대로 받는다.
- * 능력치 카드처럼: 칭호 → 캐릭터 → 첫인상에서 지금 → 성격 온도 → 능력치 → 기술(모두가 인정한 나, 알쏭달쏭한 나)
+ * 능력치 카드처럼: 칭호 → 캐릭터 → 첫인상에서 지금 → 성격 온도 → 능력치(사람마다 두드러진 3개) → 기술(모두가 인정한 나, 알쏭달쏭한 나)
  *
  *   <SpecialCard special={withCardStats(report)} ownerName="세은" residentCount={7} version={1} />
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
  */
 import { choiceText, questionText } from "@/lib/report/labels";
-import { warmthLabel } from "@/lib/report/card";
+import { ABILITY_LABEL, ABILITY_SHOWN, warmthLabel } from "@/lib/report/card";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE } from "@/lib/survey/roles";
 import type {
@@ -40,12 +40,14 @@ export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
   return [keyword, award].filter(Boolean).join(" ");
 }
 
-/** 능력치 막대 (성격 온도는 따로 온도계로 그린다) */
-export const ABILITY_ROWS: { key: Exclude<keyof Abilities, "warmth">; label: string }[] = [
-  { key: "energy", label: "텐션" },
-  { key: "humor", label: "웃음" },
-  { key: "grit", label: "갓생력" },
-];
+/**
+ * 능력치 막대 줄: 그 사람이 두드러진 능력치 3개 (성격 온도는 따로 온도계로 그린다).
+ * 결제 전(abilities 없음)에는 이름도 숨긴 "???" 3줄
+ */
+export function abilityRows(abilities: Abilities | null): { label: string; value: number | null }[] {
+  if (!abilities) return Array.from({ length: ABILITY_SHOWN }, () => ({ label: "???", value: null }));
+  return abilities.top.map((a) => ({ label: ABILITY_LABEL[a.key], value: a.score }));
+}
 
 /** 눈송이 (24×24 안에 그린다. HTML·스토리 SVG 둘 다 쓴다) */
 export function SnowGlyph({ color = "#5AA9E6" }: { color?: string }) {
@@ -175,16 +177,17 @@ function Thermometer({ warmth }: { warmth: number | null }) {
   );
 }
 
-/** 능력치: 텐션 / 웃음 / 갓생력 */
+/** 능력치: 그 사람이 두드러진 3개 */
 function AbilityBars({ abilities }: { abilities: Abilities | null }) {
+  const rows = abilityRows(abilities);
+  if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-1.5">
       <Label>능력치</Label>
       <dl className="flex flex-col gap-1.5">
-        {ABILITY_ROWS.map(({ key, label }) => {
-          const value = abilities ? abilities[key] : null;
+        {rows.map(({ label, value }, i) => {
           return (
-            <div key={key} className="flex items-center gap-2">
+            <div key={i} className="flex items-center gap-2">
               <dt className="w-12 shrink-0 text-xs font-bold text-[#5A3E2B]">{label}</dt>
               <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#EFE4D6]">
                 <span

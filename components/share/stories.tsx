@@ -4,7 +4,7 @@
  */
 import { Character, CHARACTER_VIEWBOX } from "@/components/character/Character";
 import {
-  ABILITY_ROWS,
+  abilityRows,
   CARD_YEAR,
   SnowGlyph,
   specialTitle,
@@ -325,16 +325,16 @@ export function SpecialStory({
       )}
 
       {/* 능력치 */}
-      {abilities && (
+      {abilities && abilities.top.length > 0 && (
         <g>
           <text x={left} y={1440} fontSize={30} fontWeight={800} fill={ACCENT}>
             능력치
           </text>
-          {ABILITY_ROWS.map(({ key, label }, i) => {
+          {abilityRows(abilities).map(({ label, value }, i) => {
             const y = 1480 + i * 62;
-            const value = abilities[key];
+            if (value === null) return null;
             return (
-              <g key={key}>
+              <g key={i}>
                 <text x={left} y={y + 22} fontSize={32} fontWeight={800} fill={INK}>
                   {label}
                 </text>

@@ -29,7 +29,14 @@ const SPECIAL: SpecialCharacter = {
     before: { choiceId: "chic", count: 4, answered: 7 },
     after: { choiceId: "funny", count: 6, answered: 7 },
   },
-  abilities: { warmth: 68, energy: 82, humor: 91, grit: 47 },
+  abilities: {
+    warmth: 68,
+    top: [
+      { key: "humor", score: 91 },
+      { key: "quirky", score: 78 },
+      { key: "empathy", score: 74 },
+    ],
+  },
 };
 
 const BODIES = ["cat", "dog", "rabbit", "bear", "trex", "dog"];

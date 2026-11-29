@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answers, Parts } from "../types.ts";
 import { buildReport, domainOf, type ReportInput } from "./aggregate.ts";
-import { withCardStats } from "./card.ts";
+import { ABILITY_MIN_QUESTIONS, ABILITY_WEIGHTS, abilitiesFromStats, withCardStats } from "./card.ts";
 
 const parts = (body: string, eyes = "gentle"): Parts => ({
   body,
@@ -294,29 +294,64 @@ test("첫인상 → 지금: 각 문항의 최다 답과 그 답을 고른 친구
   assert.equal(buildReport("v1", 1, [], 0).specialCharacter.impression, null);
 });
 
+/** 문항별 답 열 → 카드 능력치 (저장하지 않고 분포로 계산) */
+const abilitiesOf = (columns: Record<string, (string | undefined)[]>) =>
+  abilitiesFromStats(buildReport("v1", 1, residentsFrom(columns), 0).stats);
+
 test("성격 온도: 다정한 답이 많으면 따뜻하고, 차가운 답이 많으면 차갑다", () => {
-  // 능력치 넷이 모두 계산되도록 갓생력 문항(q15)도 넣는다
-  const warm = card({ q1: ["gentle", "gentle"], q4: ["warm", "warm"], q7: ["empathy", "empathy"], q15: ["chaos", "chaos"] });
-  const cold = card({ q1: ["chic", "chic"], q5: ["ghost", "ghost"], q9: ["cool", "cool"], q15: ["chaos", "chaos"] });
-  assert.equal(warm.abilities?.warmth, 100);
-  assert.equal(cold.abilities?.warmth, 3);
-  assert.ok(warm.abilities && cold.abilities && warm.abilities.warmth > cold.abilities.warmth);
-});
-
-test("능력치는 표에 있는 답만 평균 내고, 계산할 답이 없으면 비어 있다", () => {
-  // humor: q1 quirky 1, q4 funny 1, q14 can_do 0.2, q11 survivor 0.2 (q8은 웃음표에 없음)
-  const sc = card({ q1: ["quirky"], q4: ["funny"], q14: ["can_do"], q11: ["survivor"], q8: ["flat"] });
-  assert.equal(sc.abilities?.humor, Math.round(((1 + 1 + 0.2 + 0.2) / 4) * 100));
+  const warm = abilitiesOf({ q1: ["gentle", "gentle"], q4: ["warm", "warm"], q7: ["empathy", "empathy"] });
+  const cold = abilitiesOf({ q1: ["chic", "chic"], q5: ["ghost", "ghost"], q9: ["cool", "cool"] });
+  assert.equal(warm?.warmth, 100);
+  assert.equal(cold?.warmth, 3);
   // q4 "same"(첫인상 그대로)은 온도표에 없어서 뺀다
-  const same = card({ q1: ["gentle"], q4: ["same"], q11: ["leader"], q12: ["workout"] });
-  assert.equal(same.abilities?.warmth, 100);
-  assert.equal(card({ q3: ["cat", "dog"] }).abilities, null);
+  assert.equal(abilitiesOf({ q1: ["gentle"], q4: ["same"] })?.warmth, 100);
 });
 
-test("예전 리포트(카드 칸 없음)는 분포로 같은 값을 다시 계산한다", () => {
+test("능력치 후보는 모두 근거 문항이 충분하다 (한두 명 답에 크게 흔들리지 않게)", () => {
+  for (const [key, table] of Object.entries(ABILITY_WEIGHTS)) {
+    assert.ok(Object.keys(table).length >= ABILITY_MIN_QUESTIONS, key);
+  }
+});
+
+test("카드에는 평소보다 두드러진 능력치 3개만, 사람마다 다르게 나온다", () => {
+  const homebody = abilitiesOf({
+    q5: ["ghost", "ghost", "ghost"],
+    q11: ["napping", "napping", "napping"],
+    q13: ["homebody", "homebody", "homebody"],
+    q14: ["go_home", "go_home", "go_home"],
+    q18: ["rest", "rest", "rest"],
+  });
+  assert.equal(homebody?.top.length, 3);
+  assert.equal(homebody?.top[0].key, "homebody");
+
+  const leader = abilitiesOf({
+    q7: ["solution", "solution", "solution"],
+    q10: ["charisma", "charisma", "charisma"],
+    q11: ["leader", "leader", "leader"],
+    q17: ["role_model", "role_model", "role_model"],
+  });
+  assert.equal(leader?.top[0].key, "leader");
+  assert.notDeepEqual(
+    homebody?.top.map((a) => a.key),
+    leader?.top.map((a) => a.key),
+  );
+  // 같은 답이면 늘 같은 결과
+  assert.deepEqual(
+    abilitiesOf({ q7: ["solution"], q10: ["charisma"], q11: ["leader"], q17: ["role_model"] })?.top.map((a) => a.key),
+    leader?.top.map((a) => a.key),
+  );
+});
+
+test("계산할 답이 없으면 능력치는 비어 있다", () => {
+  assert.equal(abilitiesOf({ q3: ["cat", "dog"] }), null);
+  assert.equal(abilitiesFromStats({}), null);
+});
+
+test("카드 칸은 분포로 채운다: 예전 리포트의 첫인상, 저장된 예전 모양 능력치는 무시하고 다시 계산", () => {
   const report = buildReport("v1", 1, residentsFrom({ q1: ["chic", "bright"], q4: ["funny", "funny"] }), 0);
-  const { impression, abilities, ...old } = report.specialCharacter;
-  const filled = withCardStats({ specialCharacter: old, stats: report.stats });
+  const { impression, ...old } = report.specialCharacter;
+  const stale = { ...old, abilities: { warmth: 1, energy: 2, humor: 3, grit: 4 } } as unknown as typeof old;
+  const filled = withCardStats({ specialCharacter: stale, stats: report.stats });
   assert.deepEqual(filled.impression, impression);
-  assert.deepEqual(filled.abilities, abilities);
+  assert.deepEqual(filled.abilities, abilitiesFromStats(report.stats));
 });

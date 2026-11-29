@@ -123,7 +123,10 @@ export type SpecialCharacter = {
   agreedCount?: number;
   /** 카드 "첫인상 → 지금": 두 문항의 최다 답과 그 답을 고른 친구 수 (예전 리포트는 undefined) */
   impression?: ImpressionShift | null;
-  /** 카드 성격 온도와 능력치 0~100 (예전 리포트는 undefined. lib/report/card.ts) */
+  /**
+   * 카드 성격 온도와 능력치. 저장하지 않고 화면에서 응답 분포로 계산한다 (lib/report/card.ts withCardStats).
+   * 2026-11-29 잠깐 저장된 예전 모양({warmth, energy, humor, grit})이 남아 있을 수 있지만 화면은 쓰지 않는다
+   */
   abilities?: Abilities | null;
 };
 
@@ -133,8 +136,11 @@ export type TopChoice = { choiceId: string; count: number; answered: number };
 /** 첫인상(q1) → 지금(q4) */
 export type ImpressionShift = { before: TopChoice | null; after: TopChoice | null };
 
-/** 카드 능력치 (0~100). warmth: 0 차가움 ~ 100 따뜻함 */
-export type Abilities = { warmth: number; energy: number; humor: number; grit: number };
+/** 능력치 후보 (카드에는 그 사람이 두드러진 3개만 나온다) */
+export type AbilityKey = "energy" | "humor" | "grit" | "leader" | "quirky" | "empathy" | "homebody";
+
+/** 카드 능력치. warmth: 성격 온도 0 차가움 ~ 100 따뜻함 (모든 카드 공통), top: 두드러진 능력치 3개 (0~100) */
+export type Abilities = { warmth: number; top: { key: AbilityKey; score: number }[] };
 
 /** 모두가 인정한 나 */
 export type ConsensusQuestion = {
