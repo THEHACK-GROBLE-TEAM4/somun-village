@@ -13,6 +13,7 @@ import { getVillage, listResidents, mayorHouseState, newResidentsSinceReport } f
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE, TAG_QUESTIONS } from "@/lib/survey/roles";
 import type { Resident, Village } from "@/lib/types";
+import { useIsOwner } from "@/lib/useOwnerVillage";
 import { chatChance, MAYOR_SPOT, placeResidents, type Placed, seeded } from "./layout";
 import { House, MayorHouse, RecruitSign, SceneBackground } from "./scene";
 import "./village.css";
@@ -118,6 +119,7 @@ export function VillageView({ villageId }: { villageId: string }) {
   };
 
   const layout = useMemo(() => (residents ? placeResidents(residents) : null), [residents]);
+  const owner = useIsOwner(villageId);
 
   if (data === null) return <main className="flex-1" />;
   if (data === "missing") {
@@ -134,6 +136,9 @@ export function VillageView({ villageId }: { villageId: string }) {
   const { village } = data;
   const count = data.residents.length;
   const mayor = mayorHouseState(village);
+  const newCount = newResidentsSinceReport(village);
+  /** 위 칸에 주인이 할 일(주황 버튼)이 있는지: 리포트 열기, 리포트 다시 받기 */
+  const ownerTask = owner && (mayor === "building" || (mayor === "done" && newCount > 0));
   const left = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
   const joinUrl = typeof window === "undefined" ? "" : `${window.location.origin}/v/${villageId}/join`;
 
@@ -223,7 +228,7 @@ export function VillageView({ villageId }: { villageId: string }) {
         )}
       </div>
 
-      {/* 리포트까지 남은 인원 */}
+      {/* 리포트까지 남은 인원 · 이장님 집 상태. 주인에게는 할 일을 버튼으로, 손님에게는 작은 링크로 */}
       <section className="mx-5 mt-4 flex flex-col gap-2 rounded-2xl bg-white p-4">
         {mayor === "empty" && (
           <>
@@ -235,37 +240,60 @@ export function VillageView({ villageId }: { villageId: string }) {
                 <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-[#F08A24]" : "bg-black/10"}`} />
               ))}
             </div>
-            <p className="text-xs opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
+            <p className="text-xs break-keep opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
           </>
         )}
         {mayor === "building" && (
           <>
             <p className="text-sm font-bold">이장님 집 공사 중</p>
-            <p className="text-xs opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
-            <Link href={`/v/${villageId}/report`} className="mt-1 text-sm font-bold text-[#C96A12]">
-              내 마을이면 리포트 열기 →
-            </Link>
+            <p className="text-xs break-keep opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
+            {owner ? (
+              <Link href={`/v/${villageId}/report`} className="btn-primary mt-1">
+                리포트 열고 이장님 모시기
+              </Link>
+            ) : (
+              <OwnerHint href={`/v/${villageId}/report`}>내 마을이면 리포트 열기</OwnerHint>
+            )}
           </>
         )}
         {mayor === "done" && (
           <>
             <p className="text-sm font-bold">이장님이 이사 왔어요</p>
-            {newResidentsSinceReport(village) > 0 ? (
-              <Link href={`/v/${villageId}/unlock`} className="text-sm font-bold text-[#C96A12]">
-                지난 리포트 이후 새 주민 {newResidentsSinceReport(village)}명 · 내 마을이면 리포트 다시
-                받기 →
+            {newCount > 0 ? (
+              <>
+                <p className="text-xs break-keep opacity-60">
+                  지난 리포트 이후 새 주민 <b className="text-[#C96A12]">{newCount}명</b>이 들어왔어요.
+                  {owner && " 새 친구들 답까지 넣어서 다시 써 드려요."}
+                </p>
+                {owner ? (
+                  <>
+                    <Link href={`/v/${villageId}/unlock`} className="btn-primary mt-1">
+                      리포트 다시 받기
+                    </Link>
+                    <Link
+                      href={`/v/${villageId}/report`}
+                      className="self-center py-1 text-xs font-semibold text-[#8A7360] underline underline-offset-2"
+                    >
+                      지난 리포트 보기
+                    </Link>
+                  </>
+                ) : (
+                  <OwnerHint href={`/v/${villageId}/unlock`}>내 마을이면 리포트 다시 받기</OwnerHint>
+                )}
+              </>
+            ) : owner ? (
+              <Link href={`/v/${villageId}/report`} className="btn-secondary mt-1">
+                리포트 보기
               </Link>
             ) : (
-              <Link href={`/v/${villageId}/report`} className="text-sm font-bold text-[#C96A12]">
-                내 마을이면 리포트 보기 →
-              </Link>
+              <OwnerHint href={`/v/${villageId}/report`}>내 마을이면 리포트 보기</OwnerHint>
             )}
           </>
         )}
       </section>
 
       <div className="flex flex-col gap-2 px-5 pt-4 pb-8">
-        <button className="btn-primary" onClick={share}>
+        <button className={ownerTask ? "btn-secondary" : "btn-primary"} onClick={share}>
           {copied ? "링크 복사됨" : "링크 보내서 주민 모으기"}
         </button>
         <SaveVillageStoryButton
@@ -274,21 +302,29 @@ export function VillageView({ villageId }: { villageId: string }) {
           residents={data.residents}
           mayor={mayor}
         />
-        <Link href={`/v/${villageId}/join`} className="btn-secondary">
-          이 마을에 내 캐릭터 보내기
-        </Link>
+        {owner ? (
+          <Link href={`/v/${villageId}/owner`} className="btn-secondary">
+            마을 관리
+          </Link>
+        ) : (
+          <Link href={`/v/${villageId}/join`} className="btn-secondary">
+            이 마을에 내 캐릭터 보내기
+          </Link>
+        )}
 
         {/* 구경 온 친구를 새 마을 주인으로: 설문 완료 화면의 "내 마을도 만들어 볼래요?" 카드와 같은 모양 */}
-        <div className="mt-4 flex flex-col gap-2 rounded-3xl bg-white p-5">
-          <p className="text-base font-bold">친구들 눈에 나는 어떤 캐릭터일까?</p>
-          <p className="text-xs leading-relaxed opacity-60">
-            내 마을을 만들고 링크를 보내면 친구들이 내 캐릭터를 그려 줘요. 주민이{" "}
-            {MIN_RESIDENTS_FOR_REPORT}명 모이면 친구들이 본 나를 분석한 리포트도 열 수 있어요.
-          </p>
-          <Link href="/" className="btn-primary">
-            나도 마을 만들기
-          </Link>
-        </div>
+        {!owner && (
+          <div className="mt-4 flex flex-col gap-2 rounded-3xl bg-white p-5">
+            <p className="text-base font-bold">친구들 눈에 나는 어떤 캐릭터일까?</p>
+            <p className="text-xs leading-relaxed opacity-60">
+              내 마을을 만들고 링크를 보내면 친구들이 내 캐릭터를 그려 줘요. 주민이{" "}
+              {MIN_RESIDENTS_FOR_REPORT}명 모이면 친구들이 본 나를 분석한 리포트도 열 수 있어요.
+            </p>
+            <Link href="/" className="btn-primary">
+              나도 마을 만들기
+            </Link>
+          </div>
+        )}
       </div>
 
       {selected && <ProfileCard resident={selected} onClose={() => setSelected(null)} />}
@@ -405,5 +441,14 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
         </button>
       </div>
     </div>
+  );
+}
+
+/** 손님 화면에서 주인에게만 필요한 작은 링크 (다른 기기에서 로그인 없이 연 주인을 위해 남겨 둔다) */
+function OwnerHint({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="self-start pt-0.5 text-xs font-semibold text-[#8A7360] underline underline-offset-2">
+      {children}
+    </Link>
   );
 }

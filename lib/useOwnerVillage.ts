@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getVillage, verifyOwner } from "@/lib/data";
+import { currentIdToken } from "@/lib/firebase-client";
 import {
   ACCOUNT_OWNER,
   getOwnerToken,
@@ -65,4 +66,38 @@ export function useOwnerVillage(villageId: string) {
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   return { state, reload };
+}
+
+/**
+ * 이 브라우저가 마을 주인인지만 가볍게 본다 (마을 화면에서 주인에게만 버튼을 보여 줄 때).
+ * - 저장된 관리 열쇠가 있으면 바로 주인으로 보고, 서버에서 한 번 더 확인한다
+ * - 열쇠도 로그인도 없으면 요청 없이 손님
+ * - 로그인만 했으면 그 계정이 이 마을에 연결돼 있는지 서버에 묻는다
+ */
+export function useIsOwner(villageId: string): boolean {
+  const [owner, setOwner] = useState(
+    () => typeof window !== "undefined" && getOwnerToken(villageId) !== null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const token = getOwnerToken(villageId);
+      if (!token && !(await currentIdToken())) {
+        if (!cancelled) setOwner(false);
+        return;
+      }
+      try {
+        const check = await verifyOwner(villageId, token ?? "");
+        if (!cancelled) setOwner(check.byToken || check.byAccount);
+      } catch {
+        // 확인이 안 되면 지금 상태를 그대로 둔다 (열쇠가 있으면 주인 화면)
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [villageId]);
+
+  return owner;
 }
