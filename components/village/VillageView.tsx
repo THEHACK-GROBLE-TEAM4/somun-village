@@ -240,13 +240,13 @@ export function VillageView({ villageId }: { villageId: string }) {
                 <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-[#F08A24]" : "bg-black/10"}`} />
               ))}
             </div>
-            <p className="text-xs opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
+            <p className="text-xs break-keep opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
           </>
         )}
         {mayor === "building" && (
           <>
             <p className="text-sm font-bold">이장님 집 공사 중</p>
-            <p className="text-xs opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
+            <p className="text-xs break-keep opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
             {owner ? (
               <Link href={`/v/${villageId}/report`} className="btn-primary mt-1">
                 리포트 열고 이장님 모시기
@@ -261,7 +261,7 @@ export function VillageView({ villageId }: { villageId: string }) {
             <p className="text-sm font-bold">이장님이 이사 왔어요</p>
             {newCount > 0 ? (
               <>
-                <p className="text-xs opacity-60">
+                <p className="text-xs break-keep opacity-60">
                   지난 리포트 이후 새 주민 <b className="text-[#C96A12]">{newCount}명</b>이 들어왔어요.
                   {owner && " 새 친구들 답까지 넣어서 다시 써 드려요."}
                 </p>
