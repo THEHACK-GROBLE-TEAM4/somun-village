@@ -312,7 +312,7 @@ function TextAnswer({
           {length}/{maxLength}
         </span>
       </div>
-      <p className="text-xs opacity-50">욕이나 비방은 저장되지 않아요. 안 써도 괜찮아요.</p>
+      <p className="text-xs opacity-50">욕이나 너무 심한 말은 저장되지 않아요. 안 써도 괜찮아요.</p>
       <button type="submit" className="btn-primary">
         {label}
       </button>
