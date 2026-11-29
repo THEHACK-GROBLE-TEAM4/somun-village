@@ -83,7 +83,7 @@ export type CharacterText = {
   lines: string[];
 };
 
-/** 이장님 집 상태: 평소 / 5명 달성 후 공사 중 / 결제 후 완공 */
+/** 이장님 집 상태: 평소 / 리포트 조건(MIN_RESIDENTS_FOR_REPORT명) 달성 후 공사 중 / 결제 후 완공 */
 export type MayorHouseState = "empty" | "building" | "done";
 
 /** 설문 영역 (기획서 "설문 설계 > 구성") */
