@@ -23,7 +23,8 @@ type WeightTable = Partial<Record<QuestionId, Record<string, number>>>;
 export const WARMTH_WEIGHTS: WeightTable = {
   q1: { chic: 0, gentle: 1, smart: 0.3, bright: 0.7, quirky: 0.5 },
   q2: { never: 0, three_months: 0.25, one_semester: 0.4, one_week: 0.75, instant: 1 },
-  q4: { quiet: 0.25, warm: 1, funny: 0.6, clumsy: 0.6 },
+  // q4 quiet = "소악마 그 자체" (예전 "생각보다 조용함". id만 그대로)
+  q4: { quiet: 0.35, warm: 1, funny: 0.6, clumsy: 0.6 },
   q5: { mood_maker: 0.8, reactor: 0.8, infobot: 0.4, ghost: 0, bungae: 0.6 },
   q6: { rarely: 0.8, direct: 0.4, bottle: 0.4, food: 0.6, explode: 0.1 },
   q7: { listen: 0.8, empathy: 1, solution: 0.3, angry_together: 0.7, laugh: 0.5 },
@@ -40,7 +41,7 @@ export const WARMTH_WEIGHTS: WeightTable = {
 export const ABILITY_WEIGHTS: Record<AbilityKey, WeightTable> = {
   energy: {
     q1: { chic: 0.2, gentle: 0.3, smart: 0.2, bright: 1, quirky: 0.8 },
-    q4: { quiet: 0, warm: 0.4, funny: 0.8, clumsy: 0.6 },
+    q4: { quiet: 0.7, warm: 0.4, funny: 0.8, clumsy: 0.6 },
     q5: { mood_maker: 1, reactor: 0.8, infobot: 0.4, ghost: 0, bungae: 1 },
     q8: { always_max: 1, close_only: 0.5, rising: 0.7, flat: 0, roller: 0.8 },
     q11: { leader: 0.9, survivor: 0.7, first_out: 0.3, zombie_friend: 0.8, napping: 0 },
@@ -48,7 +49,7 @@ export const ABILITY_WEIGHTS: Record<AbilityKey, WeightTable> = {
   },
   humor: {
     q1: { chic: 0, gentle: 0.2, smart: 0.1, bright: 0.6, quirky: 1 },
-    q4: { quiet: 0, warm: 0.2, funny: 1, clumsy: 0.8 },
+    q4: { quiet: 0.7, warm: 0.2, funny: 1, clumsy: 0.8 },
     q7: { listen: 0.1, empathy: 0.2, solution: 0, angry_together: 0.5, laugh: 1 },
     q9: { looks: 0.1, kind: 0.1, lovely: 0.4, funny: 1, cool: 0 },
     q10: { kind: 0, smart: 0, funny: 1, charisma: 0, grit: 0 },
