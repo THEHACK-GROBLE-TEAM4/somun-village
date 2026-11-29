@@ -80,7 +80,7 @@ function useWaitForUnlock(
 
 /**
  * 리포트 결제 화면. 같은 결제창(같은 가격) 하나로
- * - 첫 리포트: 주민이 MIN_RESIDENTS_FOR_REPORT(3)명 모이면
+ * - 첫 리포트: 주민이 MIN_RESIDENTS_FOR_REPORT명 모이면
  * - 리포트 다시 받기(재분석): 지난 리포트 이후 새 주민이 1명 이상이면
  */
 export function UnlockForm({ villageId }: { villageId: string }) {

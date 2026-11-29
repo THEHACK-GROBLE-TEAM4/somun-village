@@ -235,7 +235,7 @@ export function VillageView({ villageId }: { villageId: string }) {
                 <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-[#F08A24]" : "bg-black/10"}`} />
               ))}
             </div>
-            <p className="text-xs opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
+            <p className="text-xs opacity-60">주민이 {MIN_RESIDENTS_FOR_REPORT}명만 모여도 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
           </>
         )}
         {mayor === "building" && (
@@ -283,7 +283,7 @@ export function VillageView({ villageId }: { villageId: string }) {
           <p className="text-base font-bold">친구들 눈에 나는 어떤 캐릭터일까?</p>
           <p className="text-xs leading-relaxed opacity-60">
             내 마을을 만들고 링크를 보내면 친구들이 내 캐릭터를 그려 줘요. 주민이{" "}
-            {MIN_RESIDENTS_FOR_REPORT}명 모이면 친구들이 본 나를 분석한 리포트도 열 수 있어요.
+            {MIN_RESIDENTS_FOR_REPORT}명만 모여도 친구들이 본 나를 분석한 리포트를 열 수 있어요.
           </p>
           <Link href="/" className="btn-primary">
             나도 마을 만들기

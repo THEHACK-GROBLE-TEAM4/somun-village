@@ -33,7 +33,7 @@ const STEPS: { title: string; body: string; art: React.ReactNode }[] = [
     art: <Character parts={STEP_CHARACTER} size={86} className="max-w-none translate-y-[10%]" />,
   },
   {
-    title: `${MIN_RESIDENTS_FOR_REPORT}명이 모이면 이장님 등장`,
+    title: `친구 ${MIN_RESIDENTS_FOR_REPORT}명만 와도 이장님 등장`,
     body: "친구들 답을 모아 만든 특별 캐릭터와 ‘친구들이 본 진짜 나’ 리포트를 열 수 있어요.",
     // eslint-disable-next-line @next/next/no-img-element
     art: <img src="/village/mayor_done.png" alt="" className="w-[96%]" />,
