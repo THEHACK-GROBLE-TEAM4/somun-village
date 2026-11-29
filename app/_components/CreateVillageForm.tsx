@@ -34,7 +34,7 @@ export function CreateVillageForm() {
 
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-3">
-      <label className="text-left text-sm font-medium" htmlFor="owner-name">
+      <label className="text-left text-sm font-bold text-[#5A3E2B]" htmlFor="owner-name">
         마을 주인 닉네임
       </label>
       <input
@@ -44,11 +44,11 @@ export function CreateVillageForm() {
         maxLength={12}
         placeholder="예: 홍길동"
         autoComplete="off"
-        className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base outline-none focus:border-emerald-600"
+        className="h-13 rounded-2xl border-2 border-[#EFE4D6] bg-[#FFFCF7] px-4 text-base font-semibold outline-none placeholder:font-medium placeholder:text-stone-400 focus:border-[#F08A24]"
       />
       {name.trim() && (
-        <p className="text-left text-sm text-stone-600">
-          「{name.trim()}네 마을」이 생겨요
+        <p className="text-left text-sm text-[#8A7360]">
+          <b className="text-[#C96A12]">{name.trim()}네 마을</b>이 생겨요
         </p>
       )}
       {error && (

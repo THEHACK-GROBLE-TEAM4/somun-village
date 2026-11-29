@@ -53,7 +53,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">마을 관리</p>
+        <p className="text-sm font-semibold text-[#C96A12]">마을 관리</p>
         <h1 className="text-2xl font-bold">{village.ownerName}네 마을</h1>
       </header>
 
@@ -71,7 +71,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
           aria-valuenow={Math.min(count, MIN_RESIDENTS_FOR_REPORT)}
         >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all"
+            className="h-full rounded-full bg-[#F5A04A] transition-all"
             style={{
               width: `${Math.min(100, (count / MIN_RESIDENTS_FOR_REPORT) * 100)}%`,
             }}

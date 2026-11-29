@@ -182,7 +182,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">
+        <p className="text-sm font-semibold text-[#C96A12]">
           {village.ownerName}네 마을
         </p>
         <h1 className="text-2xl font-bold">
@@ -212,7 +212,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
           {paying ? "결제창 여는 중…" : waiting ? "결제창 다시 열기" : "그로블에서 결제하기"}
         </Button>
         {waiting && (
-          <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p role="status" className="mt-3 rounded-xl bg-[#FFF4E6] px-3 py-2 text-sm text-[#A0560E]">
             결제를 기다리고 있어요. 결제를 마치면 리포트로 넘어가요.
           </p>
         )}
@@ -235,7 +235,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
               placeholder="잠금 해제 코드"
               autoCapitalize="characters"
               autoComplete="off"
-              className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-emerald-600"
+              className="h-12 rounded-2xl border border-stone-300 bg-white px-4 text-base uppercase outline-none focus:border-[#F08A24]"
             />
             {error && (
               <p role="alert" className="text-sm text-red-600">

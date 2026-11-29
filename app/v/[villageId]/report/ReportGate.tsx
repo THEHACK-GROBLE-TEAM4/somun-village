@@ -290,7 +290,7 @@ export function ReportGate({ villageId }: { villageId: string }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">
+        <p className="text-sm font-semibold text-[#C96A12]">
           {village.ownerName}네 마을
         </p>
         <h1 className="text-2xl font-bold">친구들이 본 진짜 나</h1>

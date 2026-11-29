@@ -36,7 +36,7 @@ function Bar({ label, value, max, hint }: { label: string; value: number; max: n
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-stone-100">
         <div
-          className="h-full rounded-full bg-emerald-500"
+          className="h-full rounded-full bg-[#F5A04A]"
           style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
         />
       </div>
@@ -111,7 +111,7 @@ export function ReportView({
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
-        <p className="text-sm font-semibold text-emerald-700">
+        <p className="text-sm font-semibold text-[#C96A12]">
           {ownerName}님 리포트 · v{report.version}
         </p>
         <h1 className="text-2xl font-bold">친구 {report.residentCount}명이 본 나</h1>
@@ -137,7 +137,7 @@ export function ReportView({
       {analysis ? (
         <>
           <Card>
-            <p className="text-xs font-semibold tracking-wide text-emerald-700">친구들이 붙여 준 칭호</p>
+            <p className="text-xs font-semibold tracking-wide text-[#C96A12]">친구들이 붙여 준 칭호</p>
             <p className="mt-1 text-2xl font-black break-keep">{analysis.title}</p>
             <div className="mt-4">
               <Paragraphs text={analysis.summary} />
@@ -169,7 +169,7 @@ export function ReportView({
       ) : (
         <>
           <Card>
-            <p className="text-xs font-semibold tracking-wide text-emerald-700">친구들이 붙여 준 칭호</p>
+            <p className="text-xs font-semibold tracking-wide text-[#C96A12]">친구들이 붙여 준 칭호</p>
             <p className="mt-1 text-2xl font-black break-keep">{fallbackTitle(sc.keyword, sc.award)}</p>
             {report.analysisStatus === "failed" && onRetry && (
               <div className="mt-4 flex flex-col gap-2">
@@ -207,7 +207,7 @@ export function ReportView({
         ) : (
           <ul className="flex flex-col gap-2">
             {report.cheers.map((cheer, i) => (
-              <li key={i} className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm break-keep">
+              <li key={i} className="rounded-2xl bg-[#FFF4E6] px-4 py-3 text-sm break-keep">
                 {cheer}
               </li>
             ))}

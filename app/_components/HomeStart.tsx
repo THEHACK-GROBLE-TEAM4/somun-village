@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LinkButton } from "./ui";
 import { useEffect, useState } from "react";
 import { myVillages } from "@/lib/data";
 import { signOutGoogle, useAuthUser } from "@/lib/firebase-client";
@@ -38,27 +38,27 @@ export function HomeStart() {
   if (auth.status === "disabled") return <CreateVillageForm />;
 
   if (auth.status === "loading" || (auth.status === "in" && mine.status === "loading")) {
-    return <div className="h-32 animate-pulse rounded-2xl bg-white/60" aria-hidden />;
+    return <div className="h-32 animate-pulse rounded-2xl bg-[#FFF4E6]" aria-hidden />;
   }
 
   if (auth.status === "out") {
     return (
-      <section className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-        <div>
-          <p className="font-semibold">구글로 로그인하고 내 마을을 만들어요</p>
-          <p className="mt-1 text-sm text-stone-600 break-keep">
-            계정 하나에 마을 하나. 로그인해 두면 링크 없이 언제든 내 마을로 돌아올 수 있어요.
+      <section className="flex flex-col gap-4">
+        <div className="text-center">
+          <p className="text-lg font-extrabold text-[#4A3222]">내 마을 만들기</p>
+          <p className="mt-1 text-sm text-[#8A7360] break-keep">
+            로그인해 두면 링크 없이도 언제든 내 마을로 돌아올 수 있어요.
           </p>
         </div>
-        <GoogleLoginButton label="구글로 로그인" />
-        <p className="text-xs text-stone-500 break-keep">{PRIVACY}</p>
+        <GoogleLoginButton label="구글로 시작하기" />
+        <p className="text-center text-[11px] leading-snug text-stone-400 break-keep">{PRIVACY}</p>
       </section>
     );
   }
 
   const logout = (
     <button
-      className="text-xs text-stone-500 underline underline-offset-2"
+      className="shrink-0 text-xs text-stone-400 underline underline-offset-2"
       onClick={() => {
         setMine({ status: "loading" });
         void signOutGoogle();
@@ -71,20 +71,18 @@ export function HomeStart() {
   if (mine.status === "ready" && mine.villages.length > 0) {
     const village = mine.villages[0];
     return (
-      <section className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold">{auth.name ? `${auth.name}님의 마을` : "내 마을"}</p>
+      <section className="flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-[#C96A12]">{auth.name ? `${auth.name}님의 마을` : "내 마을"}</p>
+            <p className="text-lg font-extrabold text-[#4A3222]">{village.ownerName}네 마을</p>
+            <p className="text-sm text-[#8A7360]">
+              주민 {village.residentCount}명{village.reportVersion > 0 ? " · 리포트 열림" : ""}
+            </p>
+          </div>
           {logout}
         </div>
-        <Link
-          href={`/v/${village.id}/owner`}
-          className="flex h-12 items-center justify-center rounded-2xl bg-emerald-600 px-4 text-base font-semibold text-white"
-        >
-          {village.ownerName}네 마을로 가기
-        </Link>
-        <p className="text-sm text-stone-600">
-          주민 {village.residentCount}명{village.reportVersion > 0 ? " · 리포트 열림" : ""}
-        </p>
+        <LinkButton href={`/v/${village.id}/owner`}>내 마을로 가기</LinkButton>
       </section>
     );
   }
@@ -92,7 +90,7 @@ export function HomeStart() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-[#8A7360]">
           {auth.name ? `${auth.name}님, ` : ""}아직 만든 마을이 없어요.
         </p>
         {logout}
