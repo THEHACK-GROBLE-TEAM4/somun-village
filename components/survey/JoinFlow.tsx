@@ -398,7 +398,10 @@ function Reveal({
       )}
 
       <section className="flex w-full flex-col gap-2">
-        <h2 className="text-sm font-bold">이름</h2>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-sm font-bold">캐릭터 이름 지어 주기</h2>
+          <p className="text-xs opacity-60">내 이름 말고, 방금 그린 {owner} 캐릭터에 붙일 이름이에요.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           {(text?.nameCandidates ?? []).map((c) => (
             <button
@@ -448,7 +451,7 @@ function Reveal({
           />
         )}
         <p className="text-xs opacity-50">
-          {anonymous ? "누가 보냈는지 안 보여요." : "프로필 카드에 닉네임이 나와요."}
+          {anonymous ? "누가 그렸는지 안 보여요." : "캐릭터 프로필에 'from. 닉네임'으로 나와요."}
         </p>
       </section>
 

@@ -433,8 +433,8 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
             <p className="text-sm font-bold">{resident.scene}</p>
           </div>
         )}
-        <p className="text-xs opacity-50">
-          {resident.nickname ? `from. ${resident.nickname}` : "익명"}
+        <p className="rounded-full bg-[#FFE3C2] px-3.5 py-1 text-sm font-bold text-[#B45A0C]">
+          {resident.nickname ? `from. ${resident.nickname}` : "익명 친구가 그렸어요"}
         </p>
         <button className="btn-secondary w-full" onClick={onClose}>
           닫기
