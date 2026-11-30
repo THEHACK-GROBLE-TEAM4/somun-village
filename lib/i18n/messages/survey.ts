@@ -62,8 +62,8 @@ export const joinText = defineMessages({
     doneTitle: "보냈어요",
     doneDesc: (owner: string) => `내 캐릭터가 ${owner}네 마을에 들어갔어요.`,
     goVillage: "마을 보러 가기",
-    ctaTitle: "내 마을도 만들어 볼래요?",
-    ctaDesc: "링크를 보내면 친구들이 내 캐릭터를 만들어 줘요.",
+    ctaTitle: "이번엔 친구들이 나를 그려 줄 차례",
+    ctaDesc: "내 마을을 만들고 링크를 보내면, 친구들 눈에 비친 내 캐릭터가 생겨요.",
     ctaButton: "나도 마을 만들기",
   },
   en: {
@@ -121,8 +121,8 @@ export const joinText = defineMessages({
     doneTitle: "Sent!",
     doneDesc: (owner: string) => `Your character just moved into ${owner}'s village.`,
     goVillage: "Go see the village",
-    ctaTitle: "Want a village of your own?",
-    ctaDesc: "Send your link and your friends will make your character.",
+    ctaTitle: "Now it's your friends' turn to draw you",
+    ctaDesc: "Make your village and send the link. Your friends will turn you into a character.",
     ctaButton: "Make my village too",
   },
   ja: {
@@ -179,8 +179,8 @@ export const joinText = defineMessages({
     doneTitle: "送ったよ！",
     doneDesc: (owner: string) => `あなたのキャラが${owner}の村に引っ越したよ。`,
     goVillage: "村を見にいく",
-    ctaTitle: "自分の村もつくってみる？",
-    ctaDesc: "リンクを送ると、友だちがあなたのキャラをつくってくれるよ。",
+    ctaTitle: "今度は友だちがあなたを描く番",
+    ctaDesc: "自分の村をつくってリンクを送ると、友だちから見たあなたのキャラができるよ。",
     ctaButton: "わたしも村をつくる",
   },
 });

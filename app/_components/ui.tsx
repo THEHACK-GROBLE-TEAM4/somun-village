@@ -36,9 +36,14 @@ export function LinkButton({
   );
 }
 
-export function Card({ children }: { children: ReactNode }) {
+/** highlight: 지금 할 일을 가리키는 카드 (주황 테두리) */
+export function Card({ children, highlight = false }: { children: ReactNode; highlight?: boolean }) {
   return (
-    <section className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
+    <section
+      className={`rounded-3xl border-2 bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)] ${
+        highlight ? "border-[#F5A04A]" : "border-[#EFE4D6]"
+      }`}
+    >
       {children}
     </section>
   );
