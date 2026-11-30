@@ -7,5 +7,5 @@ export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export default function Image() {
-  return villageOgImage(ogText.ja.tagline, ogText.ja.taglineSub, 3, "ja");
+  return villageOgImage(ogText.ja.tagline, ogText.ja.taglineSub, "ja");
 }

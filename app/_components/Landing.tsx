@@ -5,6 +5,7 @@ import { formatPrice } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locale";
 import { keepWords } from "@/lib/i18n/messages/common";
 import { landingText } from "@/lib/i18n/messages/landing";
+import { villageText } from "@/lib/i18n/messages/village";
 import { HomeStart } from "./HomeStart";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import "../landing.css";
@@ -39,16 +40,15 @@ export function Landing({ locale }: { locale: Locale }) {
       </div>
       {/* 첫 화면: 제목 + 마을 그림 */}
       <section className="lp-hero relative overflow-hidden">
-        <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center">
-          <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-[#C96A12] shadow-[0_1px_0_rgba(90,62,43,0.08)]">
-            {t.badge}
-          </span>
-          <h1 className="mt-3 text-[34px] leading-[1.15] font-black tracking-tight text-[#4A3222]">
-            {t.heroTitle[0]}
-            <br />
-            {t.heroTitle[1]}
+        <div className="relative z-10 flex flex-col items-center px-5 pt-7 text-center">
+          <h1 className="w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo.webp" alt={villageText[locale].logoAlt} width={960} height={355} className="lp-logo mx-auto h-auto w-[92%]" />
+            <span className="mt-2 block text-[19px] font-extrabold tracking-tight text-[#4A3222]">
+              {t.heroTitle.join(locale === "ja" ? "" : " ")}
+            </span>
           </h1>
-          <p className={`mt-3 text-[15px] text-[#7A5A3E] ${keep}`}>
+          <p className={`mt-1.5 text-[15px] text-[#7A5A3E] ${keep}`}>
             {t.heroSub[0]}
             <br />
             {t.heroSub[1]}

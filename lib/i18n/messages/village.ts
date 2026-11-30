@@ -22,6 +22,7 @@ export const villageText = defineMessages({
     makeMyVillage: "내 마을 만들기",
 
     brand: "프렌빌 FRIENDVILL",
+    logoAlt: "프렌빌 friend-vill",
     villageTitle: (owner: string) => `${owner}네 마을`,
     residentCount: (n: number) => `주민 ${n}명`,
     mayorHouse: "이장님 집",
@@ -77,6 +78,7 @@ export const villageText = defineMessages({
     makeMyVillage: "Make my village",
 
     brand: "FRIENDVILL",
+    logoAlt: "FRIENDVILL logo",
     villageTitle: (owner: string) => `${owner}'s Village`,
     residentCount: residents,
     mayorHouse: "The Mayor's house",
@@ -131,6 +133,7 @@ export const villageText = defineMessages({
     makeMyVillage: "自分の村をつくる",
 
     brand: "FRIENDVILL",
+    logoAlt: "FRIENDVILL ロゴ",
     villageTitle: (owner: string) => `${owner}の村`,
     residentCount: (n: number) => `住民${n}人`,
     mayorHouse: "村長さんの家",

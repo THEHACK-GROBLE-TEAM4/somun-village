@@ -1,4 +1,4 @@
-// 마을 링크 미리보기 이미지: "○○네 마을 주민 모집 중" + 주민 수만큼 집이 찬 마을. 글은 마을 언어로
+// 마을 링크 미리보기 이미지: "○○네 마을 주민 모집 중" (언덕 위 로고 + 주민 수). 글은 마을 언어로
 import { OG_CONTENT_TYPE, OG_SIZE, villageOgImage } from "@/lib/og";
 import { toLocale } from "@/lib/i18n/locale";
 import { ogText } from "@/lib/i18n/messages/meta";
@@ -14,7 +14,7 @@ export default async function Image({ params }: { params: Promise<{ villageId: s
     .then((store) => store.getVillage(villageId))
     .catch(() => null);
   if (!village) {
-    return villageOgImage(ogText.ko.tagline, ogText.ko.taglineSub, 3);
+    return villageOgImage(ogText.ko.tagline, ogText.ko.taglineSub);
   }
   const locale = toLocale(village.locale);
   const t = ogText[locale];
@@ -22,7 +22,6 @@ export default async function Image({ params }: { params: Promise<{ villageId: s
   return villageOgImage(
     t.villageTitle(village.ownerName),
     count > 0 ? t.recruiting(count) : t.firstResident,
-    count,
     locale,
   );
 }

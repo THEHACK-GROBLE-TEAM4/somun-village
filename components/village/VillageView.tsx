@@ -164,7 +164,8 @@ export function VillageView({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col">
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
-          <p className="text-xs font-semibold text-[#C96A12]">{t.brand}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo.webp" alt={t.logoAlt} width={960} height={355} className="mb-0.5 h-9 w-auto" />
           <h1 className="text-xl font-bold">{t.villageTitle(village.ownerName)}</h1>
         </div>
         <span className="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-bold">{t.residentCount(count)}</span>

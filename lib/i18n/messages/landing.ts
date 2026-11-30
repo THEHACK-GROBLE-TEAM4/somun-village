@@ -4,7 +4,6 @@ import { defineMessages } from "../messages";
 
 export const landingText = defineMessages({
   ko: {
-    badge: "🏡 주민 모집 중",
     /** 큰 제목 두 줄 */
     heroTitle: ["친구가 그린", "나의 마을"],
     heroSub: ["친구들 눈에 나는 어떤 캐릭터일까?", "링크 하나로 친구들이 내 마을을 채워 줘요."],
@@ -24,7 +23,6 @@ export const landingText = defineMessages({
     footerPrivacy: "친구들의 답은 마을 주인만 볼 수 있어요.",
   },
   en: {
-    badge: "🏡 Now recruiting residents",
     heroTitle: ["The village", "my friends drew"],
     heroSub: ["What kind of character am I to my friends?", "Share one link and let them fill up your village."],
     bubble: "Come hang out in our village!",
@@ -42,7 +40,6 @@ export const landingText = defineMessages({
     footerPrivacy: "Only the village owner can see friends' answers.",
   },
   ja: {
-    badge: "🏡 住民募集中",
     heroTitle: ["友だちが描いた", "わたしの村"],
     heroSub: ["友だちから見たわたしって、どんなキャラ？", "リンクひとつで、友だちがわたしの村をにぎやかにしてくれます。"],
     bubble: "うちの村に遊びに来て！",
