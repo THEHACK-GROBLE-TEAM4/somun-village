@@ -21,7 +21,7 @@ export const MODEL_FAST = "claude-haiku-5-5";
 export const MODEL_ANALYSIS = "claude-opus-5-5";
 
 /** 호출 한 번의 시간 제한. 서버 함수 제한 시간 안에 끝나야 한다 */
-const TIMEOUT_FAST_MS = 8_000;
+const TIMEOUT_FAST_MS = 9_000;
 /** 분석은 서버 함수 제한(60초) 안에 저장까지 끝나야 해서 50초 */
 const TIMEOUT_ANALYSIS_MS = 50_000;
 
@@ -195,12 +195,16 @@ const CHARACTER_PROMPT: Record<Locale, (answers: string) => string> = {
     `Here is how one friend answered the survey about the village owner.\n${answers}\n\n` +
     "Based on these answers, write for the character: exactly 3 name ideas (teasing nicknames, 1-2 words, 14 characters max each), " +
     "a one-line intro (built on the answers about who they are now and their hidden twist, 70 characters max), " +
-    "and exactly 3 speech-bubble lines (35 characters max each; one of them must use the answer about what they say 100 times a day).",
+    "and exactly 3 speech-bubble lines (35 characters max each; one of them must use the answer about what they say 100 times a day). " +
+    "Nicknames must not contain real first names like Tim, Mike or Hal (you don't know the owner's gender) — make them descriptive, like 'Snack Goblin' or 'Sleepy T-Rex'. " +
+    "Keep the intro to one short sentence; do not go over the limits.",
   ja: (answers) =>
     `友だち1人が、村のオーナーについて答えたアンケートです。\n${answers}\n\n` +
     "この答えから作ったキャラクターについて、名前の候補をちょうど3つ（それぞれ8文字以内、いじりっぽいあだ名）、" +
     "ひとこと紹介を1つ（「今見ると」と「隠れたギャップ」の答えをもとに、40文字以内）、" +
-    "吹き出しのセリフをちょうど3つ（それぞれ20文字以内、1つは「1日100回言うこと」の答えを入れる）書いてください。",
+    "吹き出しのセリフをちょうど3つ（それぞれ20文字以内、1つは「1日100回言うこと」の答えを入れる）書いてください。" +
+    "あだ名に太郎・ユキのような実在の人名は入れない（オーナーの性別はわからない）。「夜型ティラノ」「冬眠クマ」のような説明っぽいあだ名にする。" +
+    "どれも短く。文字数の上限は必ず守る（紹介は1文だけ）。",
 };
 
 /**
