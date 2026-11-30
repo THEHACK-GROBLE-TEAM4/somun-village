@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import type { Locale } from "@/lib/i18n/locale";
 
 /**
  * LLM 호출 (Claude). 숫자는 코드가 계산하고 LLM은 문장과 검열 판정만 한다.
@@ -152,6 +153,8 @@ export type CharacterTextDraft = z.infer<typeof characterSchema>;
  */
 export async function characterTextWithLlm(
   answers: Record<string, string>,
+  // TODO(i18n): 언어별 프롬프트 — 지금은 한국어 프롬프트만
+  _locale: Locale = "ko",
 ): Promise<CharacterTextDraft | null> {
   return askFast(
     "캐릭터 문구",

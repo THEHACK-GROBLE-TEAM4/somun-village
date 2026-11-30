@@ -6,6 +6,8 @@
  */
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { currentIdToken } from "@/lib/firebase-client";
+import type { Locale } from "@/lib/i18n/locale";
+import { requestLocale } from "./locale";
 import type {
   Answers,
   CharacterText,
@@ -33,7 +35,11 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   try {
     response = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      // 화면 언어: 서버가 오류 문구를 이 언어로 돌려준다
+      headers:
+        body === undefined
+          ? { "x-locale": requestLocale() }
+          : { "content-type": "application/json", "x-locale": requestLocale() },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
@@ -91,10 +97,12 @@ export function getVillageWithResidents(
 /** 마을을 만든다. ownerToken은 관리용 비밀 링크에 쓰는 값이라 주인 브라우저에만 둔다. */
 export async function createVillage(
   ownerName: string,
+  locale: Locale,
 ): Promise<{ village: Village; ownerToken: string }> {
-  // 로그인한 상태면 만든 마을이 그 계정에 바로 연결된다
+  // 로그인한 상태면 만든 마을이 그 계정에 바로 연결된다.
+  // locale: 마을 언어 (친구 설문·리포트·캐릭터 문구가 이 언어). 첫 화면 언어를 넘긴다
   const idToken = await currentIdToken();
-  return api("/api/villages", { ownerName, idToken });
+  return api("/api/villages", { ownerName, idToken, locale });
 }
 
 /** 로그인한 계정에 연결된 마을 목록 (로그인 안 했으면 빈 목록) */
@@ -129,9 +137,9 @@ export async function addResident(
   return resident;
 }
 
-/** 캐릭터 이름 후보·한 줄 소개·대사. (LLM 연결 전이라 지금은 고정 문구) */
-export function generateCharacterText(answers: Answers): Promise<CharacterText> {
-  return api("/api/character-text", { answers });
+/** 캐릭터 이름 후보·한 줄 소개·대사 (locale 언어로) */
+export function generateCharacterText(answers: Answers, locale: Locale): Promise<CharacterText> {
+  return api("/api/character-text", { answers, locale });
 }
 
 /**

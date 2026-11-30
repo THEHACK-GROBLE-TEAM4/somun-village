@@ -9,6 +9,7 @@ import { NotifyOwnerCard } from "@/app/_components/NotifyOwnerCard";
 import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
+import { useLocale } from "@/lib/i18n/context";
 import { josa } from "@/lib/survey/josa";
 import { isComplete, QUESTIONS, renderText, SECTION_LABELS } from "@/lib/survey/questions";
 import type { Answers, CharacterText, Parts, Village } from "@/lib/types";
@@ -343,11 +344,12 @@ function Reveal({
   const [nickname, setNickname] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const locale = useLocale();
 
   // 이름 후보·소개·대사 (실패하면 기본 문구)
   useEffect(() => {
     let alive = true;
-    generateCharacterText(answers)
+    generateCharacterText(answers, locale)
       .catch(() => FALLBACK_TEXT)
       .then((t) => {
         if (!alive) return;
@@ -358,7 +360,7 @@ function Reveal({
     return () => {
       alive = false;
     };
-  }, [answers]);
+  }, [answers, locale]);
 
   const trimmedName = name.trim();
   const canSend = !!text && trimmedName.length > 0 && (anonymous || nickname.trim().length > 0) && !sending;

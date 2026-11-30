@@ -22,6 +22,7 @@ import type {
 import { choiceText, questionText } from "@/lib/report/labels";
 import { FREE_TEXT_QUESTIONS } from "@/lib/report/aggregate";
 import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
+import { toLocale, type Locale } from "@/lib/i18n/locale";
 import { analysisInProgress, runAnalysis } from "./analysis-job";
 import { characterTextWithLlm, llmEnabled } from "./llm";
 import { adminConfigured, uidFromIdToken } from "./firebase-admin";
@@ -69,6 +70,7 @@ export type OwnerCred = { ownerToken?: unknown; idToken?: unknown };
 export async function createVillage(
   ownerNameInput: unknown,
   idToken?: unknown,
+  localeInput?: unknown,
 ): Promise<{ village: Village; ownerToken: string }> {
   const ownerName = text(ownerNameInput, 12, "닉네임");
   const village: Village = {
@@ -76,6 +78,7 @@ export async function createVillage(
     ownerName,
     residentCount: 0,
     reportVersion: 0,
+    locale: toLocale(localeInput),
     createdAt: Date.now(),
   };
   const ownerToken = randomId(24);
@@ -535,10 +538,23 @@ export async function startCheckout(
   return { url };
 }
 
-const DEFAULT_CHARACTER_TEXT: CharacterText = {
-  nameCandidates: ["몽글이", "반짝이", "두둥이"],
-  intro: "알고 보면 더 매력 있는 친구",
-  lines: ["안녕!", "오늘 뭐 해?", "가자!"],
+/** LLM 을 못 쓸 때의 캐릭터 문구 (언어별) */
+const DEFAULT_CHARACTER_TEXT: Record<Locale, CharacterText> = {
+  ko: {
+    nameCandidates: ["몽글이", "반짝이", "두둥이"],
+    intro: "알고 보면 더 매력 있는 친구",
+    lines: ["안녕!", "오늘 뭐 해?", "가자!"],
+  },
+  en: {
+    nameCandidates: ["Mochi", "Sparkle", "Bean"],
+    intro: "Way more fun once you get to know them",
+    lines: ["Hey!", "What's up?", "Let's go!"],
+  },
+  ja: {
+    nameCandidates: ["もちまる", "きらり", "ぽてと"],
+    intro: "知れば知るほどクセになる人",
+    lines: ["やっほー!", "今日なにする?", "行こ行こ!"],
+  },
 };
 
 /** 개수와 길이를 맞춘다. 모자라면 기본 문구로 채운다 */
@@ -552,16 +568,19 @@ function fitList(values: string[], count: number, max: number, fallback: string[
 /** 캐릭터 이름 후보 3개·한 줄 소개·대사 3개. LLM(Haiku)이 실패하면 기본 문구 */
 export async function generateCharacterText(
   answersInput: unknown,
+  localeInput?: unknown,
 ): Promise<CharacterText> {
   const answers = parseAnswers(answersInput);
-  // 주관식은 넘기지 않는다 (검열 전 글이라서)
+  const locale = toLocale(localeInput);
+  const fallback = DEFAULT_CHARACTER_TEXT[locale];
+  // 주관식은 넘기지 않는다 (검열 전 글이라서). 문항·답은 그 언어 문구로 넘긴다
   const readable: Record<string, string> = {};
   for (const [id, value] of Object.entries(answers) as [QuestionId, string][]) {
     if (FREE_TEXT_QUESTIONS.includes(id)) continue;
-    readable[questionText(id)] = choiceText(id, value);
+    readable[questionText(id, undefined, locale)] = choiceText(id, value, undefined, locale);
   }
-  const draft = await characterTextWithLlm(readable);
-  if (!draft) return DEFAULT_CHARACTER_TEXT;
+  const draft = await characterTextWithLlm(readable, locale);
+  if (!draft) return fallback;
 
   // 모델이 쓴 글이라 금칙어만 한 번 더 본다
   const intro = draft.intro.trim().slice(0, 60);
@@ -570,9 +589,9 @@ export async function generateCharacterText(
       draft.names.filter(passesWordList),
       3,
       12,
-      DEFAULT_CHARACTER_TEXT.nameCandidates,
+      fallback.nameCandidates,
     ),
-    intro: intro && passesWordList(intro) ? intro : DEFAULT_CHARACTER_TEXT.intro,
-    lines: fitList(draft.lines.filter(passesWordList), 3, 30, DEFAULT_CHARACTER_TEXT.lines),
+    intro: intro && passesWordList(intro) ? intro : fallback.intro,
+    lines: fitList(draft.lines.filter(passesWordList), 3, 30, fallback.lines),
   };
 }

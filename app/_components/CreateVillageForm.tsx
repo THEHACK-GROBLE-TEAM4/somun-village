@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError, createVillage } from "@/lib/data";
+import { useLocale } from "@/lib/i18n/context";
 import { ownerPath, saveOwnerToken } from "@/lib/owner";
 import { Button } from "./ui";
 
@@ -11,6 +12,8 @@ export function CreateVillageForm() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  // 마을 언어 = 지금 보고 있는 첫 화면 언어
+  const locale = useLocale();
   const [error, setError] = useState<string | null>(null);
   /** 계정당 마을 하나: 이미 만든 마을이 있으면 그리로 가는 링크 */
   const [existingId, setExistingId] = useState<string | null>(null);
@@ -21,7 +24,7 @@ export function CreateVillageForm() {
     setBusy(true);
     setError(null);
     try {
-      const { village, ownerToken } = await createVillage(name);
+      const { village, ownerToken } = await createVillage(name, locale);
       saveOwnerToken(village.id, ownerToken);
       router.push(ownerPath(village.id, ownerToken));
     } catch (e) {
