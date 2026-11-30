@@ -3,6 +3,11 @@
   background: linear-gradient(180deg, #ffe9c8 0%, #fdf3e1 46%, #fdf8ee 100%);
 }
 
+/* 로고: 살짝 떠 있는 그림자 */
+.lp-logo {
+  filter: drop-shadow(0 8px 10px rgba(90, 62, 43, 0.18));
+}
+
 /* 마을 바닥 그림을 광장 위주로 잘라서 보여 준다. 크기는 너비 기준(cqw)이라 어느 폰에서도 같다 */
 .lp-scene {
   container-type: inline-size;
