@@ -13,6 +13,7 @@ import type {
   Report,
   SpecialCharacter,
 } from "../types.ts";
+import type { Locale } from "../i18n/locale.ts";
 import { ROLE } from "../survey/roles.ts";
 
 type Stats = Report["stats"];
@@ -100,16 +101,39 @@ export const ABILITY_WEIGHTS: Record<AbilityKey, WeightTable> = {
   },
 };
 
-/** 카드에 쓰는 이름 */
-export const ABILITY_LABEL: Record<AbilityKey, string> = {
-  energy: "텐션",
-  humor: "웃음",
-  grit: "갓생력",
-  leader: "리더십",
-  quirky: "4차원",
-  empathy: "공감력",
-  homebody: "집콕력",
+/** 카드에 쓰는 이름 (언어별) */
+export const ABILITY_LABELS: Record<Locale, Record<AbilityKey, string>> = {
+  ko: {
+    energy: "텐션",
+    humor: "웃음",
+    grit: "갓생력",
+    leader: "리더십",
+    quirky: "4차원",
+    empathy: "공감력",
+    homebody: "집콕력",
+  },
+  en: {
+    energy: "Energy",
+    humor: "Humor",
+    grit: "Grind",
+    leader: "Leadership",
+    quirky: "Quirk",
+    empathy: "Empathy",
+    homebody: "Homebody",
+  },
+  ja: {
+    energy: "テンション",
+    humor: "笑い",
+    grit: "意識高さ",
+    leader: "リーダー力",
+    quirky: "不思議ちゃん度",
+    empathy: "共感力",
+    homebody: "おうち力",
+  },
 };
+
+/** 한국어 이름 (예전 코드 호환) */
+export const ABILITY_LABEL: Record<AbilityKey, string> = ABILITY_LABELS.ko;
 
 /** 카드에 보여 줄 능력치 수 */
 export const ABILITY_SHOWN = 3;
@@ -217,11 +241,18 @@ export function withCardStats(report: Pick<Report, "specialCharacter" | "stats">
   };
 }
 
+const WARMTH_LABELS: Record<Locale, [string, string, string, string, string]> = {
+  ko: ["얼음장", "시원한 편", "미지근", "따뜻한 편", "난로"],
+  en: ["Ice cold", "Cool", "Lukewarm", "Warm", "Toasty"],
+  ja: ["氷点下", "ひんやり", "ぬるめ", "あったか", "こたつ級"],
+};
+
 /** 성격 온도 구간 이름 */
-export function warmthLabel(warmth: number): string {
-  if (warmth < 25) return "얼음장";
-  if (warmth < 45) return "시원한 편";
-  if (warmth < 60) return "미지근";
-  if (warmth < 80) return "따뜻한 편";
-  return "난로";
+export function warmthLabel(warmth: number, locale: Locale = "ko"): string {
+  const [ice, cool, mild, warm, hot] = WARMTH_LABELS[locale];
+  if (warmth < 25) return ice;
+  if (warmth < 45) return cool;
+  if (warmth < 60) return mild;
+  if (warmth < 80) return warm;
+  return hot;
 }

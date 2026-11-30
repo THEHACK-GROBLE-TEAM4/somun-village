@@ -2,6 +2,8 @@
  * 공용 타입. A와 B가 함께 쓰는 파일이라, 바꿀 때는 상대에게 알린다.
  */
 
+import type { Locale } from "./i18n/locale.ts";
+
 /** 문항 id: "q1" ~ "q20". 문구가 바뀌어도 id는 그대로 둔다. */
 export type QuestionId = `q${number}`;
 
@@ -36,6 +38,11 @@ export type Village = {
   specialParts?: Parts | null;
   /** 최신 리포트를 만들 때의 주민 수. 지금 주민 수와의 차이가 "지난 리포트 이후 새 주민" */
   reportResidentCount?: number | null;
+  /**
+   * 마을 언어 (주인이 마을을 만든 첫 화면 언어). 친구 설문·리포트·캐릭터 문구·링크 미리보기가 이 언어.
+   * 2026-11-30 전에 만든 마을에는 없다 = 한국어 (toLocale 로 읽는다)
+   */
+  locale?: Locale;
   createdAt: number;
 };
 

@@ -8,8 +8,11 @@
  * 문구 안의 {이름}은 마을 주인 이름으로, 바로 뒤의 {을/를}·{은/는}·{이/가}·{이랑/랑}은
  * 이름 끝 받침에 맞는 조사로 바뀐다 (renderText).
  */
+import type { Locale } from "@/lib/i18n/locale";
 import type { Answers, QuestionId } from "@/lib/types";
 import { josa } from "./josa";
+import { EN } from "./questions.en";
+import { JA } from "./questions.ja";
 import { CHEER_MAX, SCENE_MAX } from "./roles";
 
 export type Section = "impression" | "personality" | "imagine" | "year" | "message";
@@ -225,15 +228,86 @@ export const QUESTIONS: Question[] = [
   text("q20", "message", "{이름}에게 한마디! 놀려도 됨, 욕은 안 됨", CHEER_MAX, "40자까지 쓸 수 있어요"),
 ];
 
-const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
+/* ───────────────────────── 다른 언어 ─────────────────────────
+ * 영어·일본어는 문항 id·선택지 id·순서·글자 수 제한이 한국어와 같고 문구만 다르다 (questions.en.ts, questions.ja.ts).
+ * 뜻이 한국어와 꼭 같을 필요는 없지만, 선택지가 캐릭터 파츠(lib/character/parts.ts)와
+ * 카드 점수(lib/report/card.ts)에 묶여 있어서 각 선택지의 "결"은 한국어 선택지와 맞춘다.
+ * 이름 자리는 언어와 상관없이 {이름} 으로 쓴다 (조사 표시 {을/를} 은 한국어에서만).
+ */
 
-export function getQuestion(id: QuestionId): Question | undefined {
-  return BY_ID.get(id);
+/** 한 언어의 문구 */
+export type QuestionLocale = {
+  sections: Record<Section, string>;
+  /** 이름이 없을 때(리포트·통계 화면) 쓰는 자리 표시 */
+  namePlaceholder: string;
+  questions: Record<
+    QuestionId,
+    { template: string; options?: Record<string, string>; placeholder?: string }
+  >;
+};
+
+function localize(base: Question[], texts: QuestionLocale): Question[] {
+  const fill = (template: string) => renderText(template, texts.namePlaceholder);
+  return base.map((q): Question => {
+    const t = texts.questions[q.id];
+    if (!t) return q;
+    if (q.kind === "text") {
+      return { ...q, template: t.template, text: fill(t.template), placeholder: t.placeholder ?? q.placeholder };
+    }
+    return {
+      ...q,
+      template: t.template,
+      text: fill(t.template),
+      options: q.options.map((o) => {
+        const template = t.options?.[o.id] ?? o.template;
+        return { ...o, template, label: fill(template) };
+      }),
+    };
+  });
+}
+
+const KO: QuestionLocale = {
+  sections: SECTION_LABELS,
+  namePlaceholder: NAME_PLACEHOLDER,
+  questions: {},
+};
+
+const TEXTS: Record<Locale, QuestionLocale> = { ko: KO, en: EN, ja: JA };
+
+const BY_LOCALE: Record<Locale, Question[]> = {
+  ko: QUESTIONS,
+  en: localize(QUESTIONS, EN),
+  ja: localize(QUESTIONS, JA),
+};
+
+const BY_ID: Record<Locale, Map<QuestionId, Question>> = {
+  ko: new Map(BY_LOCALE.ko.map((q) => [q.id, q])),
+  en: new Map(BY_LOCALE.en.map((q) => [q.id, q])),
+  ja: new Map(BY_LOCALE.ja.map((q) => [q.id, q])),
+};
+
+/** 그 언어의 20문항 (id·순서는 언어와 상관없이 같다) */
+export function questionsFor(locale: Locale = "ko"): Question[] {
+  return BY_LOCALE[locale];
+}
+
+/** 설문 영역 이름 */
+export function sectionLabel(section: Section, locale: Locale = "ko"): string {
+  return TEXTS[locale].sections[section];
+}
+
+/** 이름이 없을 때 쓰는 자리 표시 (ko ○○) */
+export function namePlaceholder(locale: Locale = "ko"): string {
+  return TEXTS[locale].namePlaceholder;
+}
+
+export function getQuestion(id: QuestionId, locale: Locale = "ko"): Question | undefined {
+  return BY_ID[locale].get(id);
 }
 
 /** 선택지 id → 화면에 보일 글. 모르는 id면 id를 그대로 돌려준다. */
-export function optionLabel(questionId: QuestionId, optionId: string): string {
-  const q = BY_ID.get(questionId);
+export function optionLabel(questionId: QuestionId, optionId: string, locale: Locale = "ko"): string {
+  const q = BY_ID[locale].get(questionId);
   if (q?.kind !== "choice") return optionId;
   return q.options.find((o) => o.id === optionId)?.label ?? optionId;
 }
@@ -243,6 +317,7 @@ export function optionLabel(questionId: QuestionId, optionId: string): string {
  * 객관식은 있는 선택지여야 하고, 주관식은 글자 수 안이면 된다 (빈 값 = 건너뜀, 허용).
  */
 export function isValidAnswer(q: Question, value: string | undefined): boolean {
+  // 문항 id·선택지 id는 언어와 상관없이 같아서 한국어 정의로 검사해도 된다
   if (value === undefined) return false;
   if (q.kind === "choice") return q.options.some((o) => o.id === value);
   return [...value.trim()].length <= q.maxLength;

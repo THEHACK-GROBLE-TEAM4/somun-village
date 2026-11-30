@@ -7,7 +7,11 @@
  *    마을 화면의 translate(-50%, -85%) 배치와 맞는다.
  *
  * 모두 SVG의 <image>라서 스토리 이미지(SVG) 안에도 그대로 넣을 수 있다.
+ * 그림 안 글(공사 중, 주민 모집 중)은 화면 언어로 쓴다. 스토리 이미지는 따로 그려서(createRoot) 언어 정보가 없으니 locale 을 넘긴다.
  */
+import { useLocale } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/locale";
+import { villageText } from "@/lib/i18n/messages/village";
 import type { MayorHouseState } from "@/lib/types";
 import { SCENE } from "./layout";
 
@@ -70,14 +74,16 @@ export function House({ color = 0, empty = false, size = 54 }: { color?: number;
 }
 
 /** 이장님 집: 평소 / 공사 중 / 완공 */
-export function MayorHouse({ state, size = 92 }: { state: MayorHouseState; size?: number }) {
+export function MayorHouse({ state, size = 92, locale }: { state: MayorHouseState; size?: number; locale?: Locale }) {
+  const current = useLocale();
+  const loc = locale ?? current;
   return (
     <svg viewBox="0 0 100 92" width={size} height={(size * 92) / 100} aria-hidden>
       <image href={`${BASE}/mayor_${state}.png`} width={100} height={92} />
       {state === "building" && (
-        // 노란 공사 표지판 위 (meta.json mayorBuildingLabel: 0.5, 0.747)
-        <text x={50} y={92 * 0.747 + 3} textAnchor="middle" fontSize={8} fontWeight={800} fill={LABEL}>
-          공사 중
+        // 노란 공사 표지판 위 (meta.json mayorBuildingLabel: 0.5, 0.747). 표지판 폭이 34쯤이라 영어는 조금 작게
+        <text x={50} y={92 * 0.747 + 3} textAnchor="middle" fontSize={loc === "en" ? 6.5 : 8} fontWeight={800} fill={LABEL}>
+          {villageText[loc].buildingSign}
         </text>
       )}
     </svg>
@@ -85,13 +91,16 @@ export function MayorHouse({ state, size = 92 }: { state: MayorHouseState; size?
 }
 
 /** "주민 모집 중" 나무 팻말 */
-export function RecruitSign() {
+export function RecruitSign({ locale }: { locale?: Locale } = {}) {
+  const current = useLocale();
+  const loc = locale ?? current;
+  const label = villageText[loc].recruitSign;
   return (
     <svg viewBox="0 0 120 70" width={120} height={70} aria-hidden>
       <image href={`${BASE}/sign.png`} width={120} height={70} />
-      {/* 팻말 판 가운데 (meta.json signLabel: 0.5, 0.279) */}
-      <text x={60} y={70 * 0.279 + 5} textAnchor="middle" fontSize={14} fontWeight={800} fill={LABEL}>
-        주민 모집 중
+      {/* 팻말 판 가운데 (meta.json signLabel: 0.5, 0.279). 판 폭이 98쯤이라 영어는 조금 작게 */}
+      <text x={60} y={70 * 0.279 + 5} textAnchor="middle" fontSize={loc === "en" ? 11 : 14} fontWeight={800} fill={LABEL}>
+        {label}
       </text>
     </svg>
   );

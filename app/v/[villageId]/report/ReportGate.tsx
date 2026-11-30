@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
-import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { SpecialCard } from "@/components/character/SpecialCard";
 import { withCardStats } from "@/lib/report/card";
 import {
@@ -11,6 +11,11 @@ import {
   listReportVersions,
   type ReportVersionInfo,
 } from "@/lib/data";
+import { useLocale } from "@/lib/i18n/context";
+import { formatPrice } from "@/lib/i18n/format";
+import { HOME_PATH } from "@/lib/i18n/locale";
+import { commonText, keepWords } from "@/lib/i18n/messages/common";
+import { reportText } from "@/lib/i18n/messages/report";
 import type { Report, ReportTeaser } from "@/lib/types";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 import { ReportView } from "./ReportView";
@@ -43,6 +48,7 @@ function ReportVersionsBar({
   newCount: number;
   teaser: ReportTeaser | null;
 }) {
+  const t = reportText[useLocale()];
   return (
     <div className="flex flex-col gap-3">
       {newCount > 0 && (
@@ -54,7 +60,7 @@ function ReportVersionsBar({
         />
       )}
       {versions.length > 1 && (
-        <nav aria-label="리포트 버전" className="flex gap-2 overflow-x-auto pb-1">
+        <nav aria-label={t.versionsLabel} className="flex gap-2 overflow-x-auto pb-1">
           {versions.map((v) => (
             <button
               key={v.version}
@@ -66,7 +72,7 @@ function ReportVersionsBar({
                   : "border-2 border-[#EFE4D6] bg-white text-[#5A3E2B]"
               }`}
             >
-              v{v.version} · {v.residentCount}명
+              {t.versionChip(v.version, v.residentCount)}
             </button>
           ))}
         </nav>
@@ -87,6 +93,7 @@ function UnlockedReport({
   /** 지금 마을 주민 수. 최신 리포트의 주민 수와 비교해 "새 주민 N명"을 계산한다 */
   residentCount: number;
 }) {
+  const t = reportText[useLocale()];
   const [state, setState] = useState<ReportState>({ status: "loading" });
   const [retrying, setRetrying] = useState(false);
   /** 분석을 기다리는 시간을 넘김 */
@@ -177,14 +184,12 @@ function UnlockedReport({
   }
 
   if (state.status === "loading") {
-    return <CenterMessage>친구들의 답을 모으는 중…</CenterMessage>;
+    return <CenterMessage>{t.gathering}</CenterMessage>;
   }
   if (state.status === "error" || !state.report) {
     return (
       <CenterMessage>
-        {state.status === "error"
-          ? state.message
-          : "리포트를 불러오지 못했어요. 잠시 후 다시 열어 주세요."}
+        {state.status === "error" ? state.message : t.loadFailed}
       </CenterMessage>
     );
   }
@@ -204,7 +209,7 @@ function UnlockedReport({
   );
   if (older) {
     if (!older.report) {
-      return <CenterMessage>v{older.version} 리포트를 불러오는 중…</CenterMessage>;
+      return <CenterMessage>{t.loadingVersion(older.version)}</CenterMessage>;
     }
     return (
       <ReportView report={older.report} ownerName={ownerName} villageId={villageId} top={bar} />
@@ -233,6 +238,8 @@ function WritingReport({
   /** 기다리는 시간을 넘겼을 때 */
   slow?: boolean;
 }) {
+  const locale = useLocale();
+  const t = reportText[locale];
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
       <SpecialCard
@@ -241,15 +248,9 @@ function WritingReport({
         residentCount={report.residentCount}
         version={report.version}
       />
-      <div role="status" className="flex flex-col gap-1 break-keep">
-        <p className="font-semibold">
-          친구 {report.residentCount}명의 답으로 {ownerName}님 리포트를 쓰고 있어요
-        </p>
-        <p className="text-sm text-[#7A6250]">
-          {slow
-            ? "생각보다 오래 걸리고 있어요. 잠시 후 이 화면을 다시 열어 주세요."
-            : "1분 정도 걸려요. 이 화면을 열어 두면 다 쓰는 대로 보여 드려요."}
-        </p>
+      <div role="status" className={`flex flex-col gap-1 ${keepWords(locale)}`}>
+        <p className="font-semibold">{t.writing(report.residentCount, ownerName)}</p>
+        <p className="text-sm text-[#7A6250]">{slow ? t.writingSlow : t.writingHint}</p>
       </div>
     </main>
   );
@@ -257,6 +258,9 @@ function WritingReport({
 
 export function ReportGate({ villageId }: { villageId: string }) {
   const { state } = useOwnerVillage(villageId);
+  const locale = useLocale();
+  const t = reportText[locale];
+  const c = commonText[locale];
   // 결제 전 맛보기: 주민이 다 모였고 아직 리포트를 안 연 주인에게만
   const ready = state.status === "ready" ? state : null;
   const teaser = useReportTeaser(
@@ -267,12 +271,12 @@ export function ReportGate({ villageId }: { villageId: string }) {
       ready.village.residentCount >= MIN_RESIDENTS_FOR_REPORT,
   );
 
-  if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
+  if (state.status === "loading") return <CenterMessage>{c.loading}</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
   if (state.status === "notfound") {
     return (
-      <CenterMessage action={<LinkButton href="/">내 마을 만들기</LinkButton>}>
-        마을을 찾을 수 없어요.
+      <CenterMessage action={<LinkButton href={HOME_PATH[locale]}>{c.createMyVillage}</LinkButton>}>
+        {c.villageNotFound}
       </CenterMessage>
     );
   }
@@ -283,11 +287,11 @@ export function ReportGate({ villageId }: { villageId: string }) {
       <CenterMessage
         action={
           <LinkButton href={`/v/${village.id}`} variant="secondary">
-            마을 구경하기
+            {c.visitVillage}
           </LinkButton>
         }
       >
-        리포트는 마을 주인만 볼 수 있어요.
+        {t.ownerOnly}
       </CenterMessage>
     );
   }
@@ -310,9 +314,9 @@ export function ReportGate({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
         <p className="text-sm font-semibold text-[#C96A12]">
-          2026 연말 결산 · {village.ownerName}네 마을
+          {t.gateKicker(village.ownerName)}
         </p>
-        <h1 className="text-2xl font-bold">친구들이 본 진짜 나</h1>
+        <h1 className="text-2xl font-bold">{t.gateTitle}</h1>
       </header>
 
       <SpecialCard
@@ -321,9 +325,7 @@ export function ReportGate({ villageId }: { villageId: string }) {
         residentCount={Math.max(count, MIN_RESIDENTS_FOR_REPORT)}
       />
       <p className="text-center text-sm text-[#7A6250]">
-        {remaining > 0
-          ? `주민이 ${remaining}명 더 입주하면 열 수 있어요. (지금 ${count}명)`
-          : "리포트를 열면 이장님이 마을 한가운데로 이사 와요."}
+        {remaining > 0 ? t.needMore(remaining, count) : t.mayorMovesIn}
       </p>
 
       {remaining === 0 && teaser?.kind === "locked" ? (
@@ -341,25 +343,26 @@ export function ReportGate({ villageId }: { villageId: string }) {
 
 /** 맛보기가 없을 때(주민이 모자라거나 아직 못 받았을 때) 리포트 구성 안내와 버튼 */
 function ReportContents({ villageId, remaining }: { villageId: string; remaining: number }) {
+  const locale = useLocale();
+  const t = reportText[locale];
   return (
     <>
       <Card>
-        <h2 className="font-semibold">리포트에 들어 있는 것</h2>
+        <h2 className="font-semibold">{t.contentsTitle}</h2>
         <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-[#5A3E2B]">
-          <li>친구들의 답을 모아 만든 특별 캐릭터 카드</li>
-          <li>친구들 눈에 비친 나를 분석한 리포트: 첫인상과 지금, 일하는 방식, 감정과 관계, 친구마다 다르게 보이는 얼굴, 2026년</li>
-          <li>강점과 성장 포인트, 2027년을 위한 제언</li>
-          <li>친구들의 응원 한마디 전체와 문항별 통계</li>
+          {t.contents.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
         </ul>
       </Card>
 
       {remaining > 0 ? (
         <LinkButton href={`/v/${villageId}/owner`}>
-          주민 더 모집하기
+          {commonText[locale].recruitMore}
         </LinkButton>
       ) : (
         <LinkButton href={`/v/${villageId}/unlock`}>
-          {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}원으로 리포트 열기
+          {t.openFor(formatPrice(locale))}
         </LinkButton>
       )}
     </>

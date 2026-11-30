@@ -3,13 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CenterMessage, LinkButton } from "@/app/_components/ui";
-import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
+import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import {
   newResidentsSinceReport,
   redeemCode,
   refreshVillage,
   startCheckout,
 } from "@/lib/data";
+import { useLocale } from "@/lib/i18n/context";
+import { formatPrice } from "@/lib/i18n/format";
+import { HOME_PATH } from "@/lib/i18n/locale";
+import { commonText, keepWords } from "@/lib/i18n/messages/common";
+import { unlockText } from "@/lib/i18n/messages/unlock";
 import { saveLastCheckout } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
@@ -86,6 +91,10 @@ function useWaitForUnlock(
 export function UnlockForm({ villageId }: { villageId: string }) {
   const router = useRouter();
   const { state } = useOwnerVillage(villageId);
+  const locale = useLocale();
+  const t = unlockText[locale];
+  const c = commonText[locale];
+  const keep = keepWords(locale);
   const [pending, setPending] = useState<Pending | null>(() =>
     typeof window === "undefined" ? null : readPending(villageId),
   );
@@ -102,19 +111,19 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   );
   useWaitForUnlock(villageId, ready ? pending : null, goToReport);
 
-  if (state.status === "loading") return <CenterMessage>불러오는 중…</CenterMessage>;
+  if (state.status === "loading") return <CenterMessage>{c.loading}</CenterMessage>;
   if (state.status === "error") return <CenterMessage>{state.message}</CenterMessage>;
   if (state.status === "notfound") {
     return (
-      <CenterMessage action={<LinkButton href="/">내 마을 만들기</LinkButton>}>
-        마을을 찾을 수 없어요.
+      <CenterMessage action={<LinkButton href={HOME_PATH[locale]}>{c.createMyVillage}</LinkButton>}>
+        {c.villageNotFound}
       </CenterMessage>
     );
   }
 
   const { village, ownerToken } = state;
   if (!ownerToken) {
-    return <CenterMessage>마을 주인만 리포트를 열 수 있어요.</CenterMessage>;
+    return <CenterMessage>{t.ownerOnly}</CenterMessage>;
   }
 
   const again = village.reportVersion > 0;
@@ -124,11 +133,11 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   if (again && newCount < 1 && !waiting) {
     return (
       <CenterMessage
-        action={<LinkButton href={`/v/${village.id}/report`}>리포트 보기</LinkButton>}
+        action={<LinkButton href={`/v/${village.id}/report`}>{t.viewReport}</LinkButton>}
       >
-        지금 리포트가 최신이에요.
+        {t.upToDate}
         <br />
-        지난 리포트 이후 새 주민이 들어오면 리포트를 다시 받을 수 있어요.
+        {t.upToDateHint}
       </CenterMessage>
     );
   }
@@ -136,14 +145,17 @@ export function UnlockForm({ villageId }: { villageId: string }) {
     return (
       <CenterMessage
         action={
-          <LinkButton href={`/v/${village.id}/owner`}>주민 더 모집하기</LinkButton>
+          <LinkButton href={`/v/${village.id}/owner`}>{c.recruitMore}</LinkButton>
         }
       >
-        주민이 {MIN_RESIDENTS_FOR_REPORT}명 모이면 리포트를 열 수 있어요. (지금{" "}
-        {village.residentCount}명)
+        {t.needResidents(MIN_RESIDENTS_FOR_REPORT, village.residentCount)}
       </CenterMessage>
     );
   }
+
+  // 한국어는 "2,900" + 작은 "원", 다른 언어는 "₩2,900" 한 덩어리
+  const price = formatPrice(locale);
+  const priceUnit = locale === "ko" && price.endsWith("원") ? "원" : "";
 
   async function pay() {
     if (paying || !ownerToken) return;
@@ -155,7 +167,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
       // /paid 가 여기 남긴 마을로 리포트를 연다. 뒤로 가기로 돌아와도 이 화면이 결제를 기다린다.
       const next = { at: Date.now(), fromVersion: village.reportVersion };
       writePending(village.id, next);
-      saveLastCheckout(village.id, village.reportVersion);
+      saveLastCheckout(village.id, village.reportVersion, locale);
       setPending(next);
       window.location.href = url;
     } catch (e) {
@@ -183,37 +195,41 @@ export function UnlockForm({ villageId }: { villageId: string }) {
     <main className="flex flex-1 flex-col gap-4 p-6">
       <header className="pt-4">
         <p className="text-sm font-semibold text-[#C96A12]">
-          {village.ownerName}네 마을
+          {c.villageOf(village.ownerName)}
         </p>
         <h1 className="text-2xl font-bold">
-          {again ? `리포트 다시 받기 (v${village.reportVersion + 1})` : "리포트 열기"}
+          {again ? t.titleAgain(village.reportVersion + 1) : t.titleFirst}
         </h1>
       </header>
 
       <Card>
         <p className="text-sm text-[#7A6250]">
-          {again ? "새 리포트 + 진화한 특별 캐릭터" : "리포트 + 특별 캐릭터"}
+          {again ? t.productAgain : t.productFirst}
         </p>
         <p className="mt-1 text-3xl font-bold">
-          {PRICE_BASIC_REPORT.toLocaleString("ko-KR")}
-          <span className="text-base font-medium text-[#8A7360]">원</span>
+          {priceUnit ? price.slice(0, -priceUnit.length) : price}
+          {priceUnit && <span className="text-base font-medium text-[#8A7360]">{priceUnit}</span>}
         </p>
-        <p className="mt-2 mb-4 text-sm text-[#7A6250] break-keep">
-          {again
-            ? `지난 리포트 이후 새 주민 ${newCount}명. 친구 ${village.residentCount}명의 답 전체로 리포트를 처음부터 새로 써요. 지난 리포트는 그대로 남아요.`
-            : "그로블 결제창에서 결제하면 리포트가 자동으로 열려요."}
+        <p className={`mt-2 mb-4 text-sm text-[#7A6250] ${keep}`}>
+          {again ? t.againBody(newCount, village.residentCount) : t.firstBody}
         </p>
+        {t.checkoutNote && (
+          // 해외 사용자 안내: 그로블 결제창은 한국어·원화 결제라 해외 카드가 안 될 수 있다
+          <p className="mb-4 rounded-xl bg-[#F3EADF] px-3 py-2 text-xs leading-relaxed text-[#7A6250]">
+            {t.checkoutNote}
+          </p>
+        )}
         {payError && (
           <p role="alert" className="mb-3 text-sm text-red-600">
             {payError}
           </p>
         )}
         <Button onClick={pay} disabled={paying}>
-          {paying ? "결제창 여는 중…" : waiting ? "결제창 다시 열기" : "그로블에서 결제하기"}
+          {paying ? t.opening : waiting ? t.reopen : t.pay}
         </Button>
         {waiting && (
           <p role="status" className="mt-3 rounded-xl bg-[#FFF4E6] px-3 py-2 text-sm text-[#A0560E]">
-            결제를 기다리고 있어요. 결제를 마치면 리포트로 넘어가요.
+            {t.waiting}
           </p>
         )}
       </Card>
@@ -221,18 +237,18 @@ export function UnlockForm({ villageId }: { villageId: string }) {
       {!again && (
         <details className="rounded-3xl border-2 border-[#EFE4D6] bg-white p-5 shadow-[0_3px_0_rgba(90,62,43,0.06)]">
           <summary className="cursor-pointer text-sm font-medium text-[#5A3E2B]">
-            운영자에게 받은 코드가 있나요?
+            {t.codeQuestion}
           </summary>
           <form onSubmit={submit} className="mt-3 flex flex-col gap-3">
             <label className="sr-only" htmlFor="unlock-code">
-              잠금 해제 코드
+              {t.codeLabel}
             </label>
             <input
               id="unlock-code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               maxLength={40}
-              placeholder="잠금 해제 코드"
+              placeholder={t.codeLabel}
               autoCapitalize="characters"
               autoComplete="off"
               className="h-12 rounded-2xl border border-[#E3D6C5] bg-white px-4 text-base uppercase outline-none focus:border-[#F08A24]"
@@ -243,7 +259,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
               </p>
             )}
             <Button type="submit" variant="secondary" disabled={busy || !code.trim()}>
-              {busy ? "확인하는 중…" : "코드로 열기"}
+              {busy ? t.checking : t.openWithCode}
             </Button>
           </form>
         </details>

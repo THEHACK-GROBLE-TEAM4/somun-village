@@ -10,6 +10,10 @@ import { SaveVillageStoryButton } from "@/components/share/StoryButtons";
 import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { getVillage, listResidents, mayorHouseState, newResidentsSinceReport } from "@/lib/data";
+import { useLocale, useMessages } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/locale";
+import { keepWords } from "@/lib/i18n/messages/common";
+import { villageText } from "@/lib/i18n/messages/village";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE, TAG_QUESTIONS } from "@/lib/survey/roles";
 import type { Resident, Village } from "@/lib/types";
@@ -25,20 +29,10 @@ const MAYOR_ID = "__mayor__";
 /** 2초마다 이장님이 인사할 확률 */
 const MAYOR_CHAT_CHANCE = 0.25;
 
-function mayorLines(ownerName: string): string[] {
-  return [
-    "우리 마을 어때?",
-    "다들 잘 지내지?",
-    `${ownerName}네 마을에 온 걸 환영해!`,
-    "오늘도 산책 나왔어",
-    "주민 여러분 반가워요!",
-  ];
-}
-
 /** 성격 태그 id → 글 (태그 문항 중 그 id를 가진 문항에서 찾는다) */
-function tagLabel(id: string) {
+function tagLabel(id: string, locale: Locale) {
   for (const q of TAG_QUESTIONS) {
-    const label = optionLabel(q, id);
+    const label = optionLabel(q, id, locale);
     if (label !== id) return label;
   }
   return id;
@@ -50,6 +44,9 @@ export function VillageView({ villageId }: { villageId: string }) {
   const [welcomeId, setWelcomeId] = useState<string | null>(null);
   const [bubbles, setBubbles] = useState<Record<string, { text: string; key: number }>>({});
   const [copied, setCopied] = useState(false);
+  const locale = useLocale();
+  const t = useMessages(villageText);
+  const { welcomeBubble } = t;
 
   useEffect(() => {
     let alive = true;
@@ -60,13 +57,13 @@ export function VillageView({ villageId }: { villageId: string }) {
       const welcome = new URLSearchParams(window.location.search).get("welcome");
       if (welcome && residents.some((r) => r.id === welcome)) {
         setWelcomeId(welcome);
-        setBubbles({ [welcome]: { text: "이사 왔어요!", key: Date.now() } });
+        setBubbles({ [welcome]: { text: welcomeBubble, key: Date.now() } });
       }
     });
     return () => {
       alive = false;
     };
-  }, [villageId]);
+  }, [villageId, welcomeBubble]);
 
   const residents = data && data !== "missing" ? data.residents : null;
 
@@ -80,9 +77,9 @@ export function VillageView({ villageId }: { villageId: string }) {
         id: MAYOR_ID,
         villageId: village.id,
         parts: village.specialParts,
-        name: `${village.ownerName} 이장님`,
+        name: t.mayorName(village.ownerName),
         intro: "",
-        lines: mayorLines(village.ownerName),
+        lines: t.mayorLines(village.ownerName),
         title: "",
         tags: [],
         scene: null,
@@ -95,7 +92,7 @@ export function VillageView({ villageId }: { villageId: string }) {
       home: { x: MAYOR_SPOT.x + 12, y: MAYOR_SPOT.y + 6 },
       hasHouse: false,
     };
-  }, [data]);
+  }, [data, t]);
 
   // 말풍선: 타이머 하나로 2초마다 주민별 확률(Q5 단톡방)에 따라 한 명씩 말하게 한다. 이장님은 고정 확률로 인사
   useEffect(() => {
@@ -125,9 +122,9 @@ export function VillageView({ villageId }: { villageId: string }) {
   if (data === "missing") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-lg font-bold">없는 마을이에요</p>
+        <p className="text-lg font-bold">{t.missingTitle}</p>
         <Link href="/" className="btn-secondary">
-          내 마을 만들기
+          {t.makeMyVillage}
         </Link>
       </main>
     );
@@ -141,6 +138,7 @@ export function VillageView({ villageId }: { villageId: string }) {
   const ownerTask = owner && (mayor === "building" || (mayor === "done" && newCount > 0));
   const left = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
   const joinUrl = typeof window === "undefined" ? "" : `${window.location.origin}/v/${villageId}/join`;
+  const newSince = t.newSince(newCount);
 
   const share = async () => {
     // 링크만 공유한다. 문구를 같이 넘기면 공유 창의 "복사"가 문구+링크를 한꺼번에 복사한다.
@@ -158,7 +156,7 @@ export function VillageView({ villageId }: { villageId: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      window.prompt("이 링크를 복사해서 보내 주세요", joinUrl);
+      window.prompt(t.copyPrompt, joinUrl);
     }
   };
 
@@ -167,10 +165,10 @@ export function VillageView({ villageId }: { villageId: string }) {
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo.webp" alt="프렌빌 friend-vill" width={960} height={355} className="mb-0.5 h-9 w-auto" />
-          <h1 className="text-xl font-bold">{village.ownerName}네 마을</h1>
+          <img src="/brand/logo.webp" alt={t.logoAlt} width={960} height={355} className="mb-0.5 h-9 w-auto" />
+          <h1 className="text-xl font-bold">{t.villageTitle(village.ownerName)}</h1>
         </div>
-        <span className="rounded-full bg-white px-3 py-1 text-sm font-bold">주민 {count}명</span>
+        <span className="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-bold">{t.residentCount(count)}</span>
       </header>
 
       {/* 마을 지도 */}
@@ -187,14 +185,14 @@ export function VillageView({ villageId }: { villageId: string }) {
         {/* 이장님 집 */}
         <Abs x={MAYOR_SPOT.x} y={MAYOR_SPOT.y} z={Math.round(MAYOR_SPOT.y)}>
           <div className="flex flex-col items-center">
-            <MayorHouse state={mayor} size={84} />
-            <span className="-mt-1 rounded-full bg-white/85 px-2 text-[10px] font-bold">이장님 집</span>
+            <MayorHouse state={mayor} size={84} locale={locale} />
+            <span className="-mt-1 rounded-full bg-white/85 px-2 text-[10px] font-bold whitespace-nowrap">{t.mayorHouse}</span>
           </div>
         </Abs>
 
         {count === 0 && (
           <Abs x={50} y={70} z={60}>
-            <RecruitSign />
+            <RecruitSign locale={locale} />
           </Abs>
         )}
 
@@ -233,61 +231,61 @@ export function VillageView({ villageId }: { villageId: string }) {
       <section className="mx-5 mt-4 flex flex-col gap-2 rounded-2xl bg-white p-4">
         {mayor === "empty" && (
           <>
-            <p className="text-sm font-bold">
-              주민이 {left}명 더 오면 이장님 집을 짓기 시작해요
-            </p>
+            <p className="text-sm font-bold">{t.leftToBuild(left)}</p>
             <div className="flex gap-1.5">
               {Array.from({ length: MIN_RESIDENTS_FOR_REPORT }, (_, i) => (
                 <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? "bg-[#F08A24]" : "bg-black/10"}`} />
               ))}
             </div>
-            <p className="text-xs break-keep opacity-60">{MIN_RESIDENTS_FOR_REPORT}명이 모이면 친구들 답을 모아 만든 특별 캐릭터가 나와요.</p>
+            <p className={`text-xs ${keepWords(locale)} opacity-60`}>{t.minHint(MIN_RESIDENTS_FOR_REPORT)}</p>
           </>
         )}
         {mayor === "building" && (
           <>
-            <p className="text-sm font-bold">이장님 집 공사 중</p>
-            <p className="text-xs break-keep opacity-60">친구 {count}명의 답으로 만든 특별 캐릭터가 기다리고 있어요.</p>
+            <p className="text-sm font-bold">{t.building}</p>
+            <p className={`text-xs ${keepWords(locale)} opacity-60`}>{t.buildingDesc(count)}</p>
             {owner ? (
               <Link href={`/v/${villageId}/report`} className="btn-primary mt-1">
-                리포트 열고 이장님 모시기
+                {t.openReport}
               </Link>
             ) : (
-              <OwnerHint href={`/v/${villageId}/report`}>내 마을이면 리포트 열기</OwnerHint>
+              <OwnerHint href={`/v/${villageId}/report`}>{t.hintOpenReport}</OwnerHint>
             )}
           </>
         )}
         {mayor === "done" && (
           <>
-            <p className="text-sm font-bold">이장님이 이사 왔어요</p>
+            <p className="text-sm font-bold">{t.mayorMovedIn}</p>
             {newCount > 0 ? (
               <>
-                <p className="text-xs break-keep opacity-60">
-                  지난 리포트 이후 새 주민 <b className="text-[#C96A12]">{newCount}명</b>이 들어왔어요.
-                  {owner && " 새 친구들 답까지 넣어서 다시 써 드려요."}
+                <p className={`text-xs ${keepWords(locale)} opacity-60`}>
+                  {newSince[0]}
+                  <b className="text-[#C96A12]">{newSince[1]}</b>
+                  {newSince[2]}
+                  {owner && t.newSinceOwner}
                 </p>
                 {owner ? (
                   <>
                     <Link href={`/v/${villageId}/unlock`} className="btn-primary mt-1">
-                      리포트 다시 받기
+                      {t.reportAgain}
                     </Link>
                     <Link
                       href={`/v/${villageId}/report`}
                       className="self-center py-1 text-xs font-semibold text-[#8A7360] underline underline-offset-2"
                     >
-                      지난 리포트 보기
+                      {t.lastReport}
                     </Link>
                   </>
                 ) : (
-                  <OwnerHint href={`/v/${villageId}/unlock`}>내 마을이면 리포트 다시 받기</OwnerHint>
+                  <OwnerHint href={`/v/${villageId}/unlock`}>{t.hintReportAgain}</OwnerHint>
                 )}
               </>
             ) : owner ? (
               <Link href={`/v/${villageId}/report`} className="btn-secondary mt-1">
-                리포트 보기
+                {t.seeReport}
               </Link>
             ) : (
-              <OwnerHint href={`/v/${villageId}/report`}>내 마을이면 리포트 보기</OwnerHint>
+              <OwnerHint href={`/v/${villageId}/report`}>{t.hintSeeReport}</OwnerHint>
             )}
           </>
         )}
@@ -295,7 +293,7 @@ export function VillageView({ villageId }: { villageId: string }) {
 
       <div className="flex flex-col gap-2 px-5 pt-4 pb-8">
         <button className={ownerTask ? "btn-secondary" : "btn-primary"} onClick={share}>
-          {copied ? "링크 복사됨" : "링크 보내서 주민 모으기"}
+          {copied ? t.linkCopied : t.shareLink}
         </button>
         <SaveVillageStoryButton
           villageId={villageId}
@@ -305,24 +303,21 @@ export function VillageView({ villageId }: { villageId: string }) {
         />
         {owner ? (
           <Link href={`/v/${villageId}/owner`} className="btn-secondary">
-            마을 관리
+            {t.manage}
           </Link>
         ) : (
           <Link href={`/v/${villageId}/join`} className="btn-secondary">
-            이 마을에 내 캐릭터 보내기
+            {t.joinThis}
           </Link>
         )}
 
         {/* 구경 온 친구를 새 마을 주인으로: 설문 완료 화면의 "내 마을도 만들어 볼래요?" 카드와 같은 모양 */}
         {!owner && (
           <div className="mt-4 flex flex-col gap-2 rounded-3xl bg-white p-5">
-            <p className="text-base font-bold">친구들 눈에 나는 어떤 캐릭터일까?</p>
-            <p className="text-xs leading-relaxed opacity-60">
-              내 마을을 만들고 링크를 보내면 친구들이 내 캐릭터를 그려 줘요. 주민이{" "}
-              {MIN_RESIDENTS_FOR_REPORT}명 모이면 친구들이 본 나를 분석한 리포트도 열 수 있어요.
-            </p>
+            <p className="text-base font-bold">{t.ctaTitle}</p>
+            <p className="text-xs leading-relaxed opacity-60">{t.ctaDesc(MIN_RESIDENTS_FOR_REPORT)}</p>
             <Link href="/" className="btn-primary">
-              나도 마을 만들기
+              {t.ctaButton}
             </Link>
           </div>
         )}
@@ -357,6 +352,8 @@ function Walker({
   crown?: boolean;
 }) {
   const { resident, home } = placed;
+  const locale = useLocale();
+  const t = villageText[locale];
   // 집 앞에서 시작해 주변을 랜덤하게 거닌다 (id로 정해져서 늘 같은 경로)
   const motion = useMemo(() => {
     const r = seeded(resident.id);
@@ -380,13 +377,16 @@ function Walker({
       <div className="vl-walker" style={motion}>
         <button
           onClick={onTap}
-          aria-label={crown ? `${resident.name}에게 인사하기` : `${resident.name} 프로필 보기`}
+          aria-label={crown ? t.greetAria(resident.name) : t.profileAria(resident.name)}
           className={`relative block -translate-x-1/2 -translate-y-full ${arriving ? "vl-arrive" : ""}`}
         >
           {bubble && (
             <span
               key={bubble.key}
-              className="vl-bubble pointer-events-none absolute bottom-full left-1/2 mb-0.5 max-w-36 rounded-xl bg-white px-2 py-1 text-[11px] leading-tight font-medium whitespace-nowrap shadow"
+              // 영어·일본어 대사는 길어서(영어 최대 40자) 한 줄로 두면 지도 밖으로 나간다. 한국어 말고는 말풍선 폭에서 접는다
+              className={`vl-bubble pointer-events-none absolute bottom-full left-1/2 mb-0.5 max-w-36 rounded-xl bg-white px-2 py-1 text-[11px] leading-tight font-medium shadow ${
+                locale === "ko" ? "whitespace-nowrap" : "w-max text-center"
+              }`}
             >
               {bubble.text}
             </span>
@@ -404,14 +404,16 @@ function Walker({
 }
 
 function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () => void }) {
-  const title = resident.title ? optionLabel(ROLE.award, resident.title) : null;
+  const locale = useLocale();
+  const t = villageText[locale];
+  const title = resident.title ? optionLabel(ROLE.award, resident.title, locale) : null;
   return (
     <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/40" onClick={onClose}>
       <div
         className="vl-sheet flex w-full max-w-md flex-col items-center gap-3 rounded-t-3xl bg-background px-6 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label={`${resident.name} 프로필`}
+        aria-label={t.profileDialog(resident.name)}
       >
         <Character parts={resident.parts} size={150} />
         {title && (
@@ -421,24 +423,24 @@ function ProfileCard({ resident, onClose }: { resident: Resident; onClose: () =>
         <p className="text-center text-sm">“{resident.intro}”</p>
         {resident.tags.length > 0 && (
           <div className="flex flex-wrap justify-center gap-1.5">
-            {resident.tags.map((t) => (
-              <span key={t} className="rounded-full bg-white px-2.5 py-1 text-xs">
-                #{tagLabel(t)}
+            {resident.tags.map((tag) => (
+              <span key={tag} className="rounded-full bg-white px-2.5 py-1 text-xs">
+                #{tagLabel(tag, locale)}
               </span>
             ))}
           </div>
         )}
         {resident.scene && (
           <div className="w-full rounded-2xl bg-white px-4 py-3 text-center">
-            <p className="text-[11px] opacity-50">올해의 명장면</p>
+            <p className="text-[11px] opacity-50">{t.sceneOfYear}</p>
             <p className="text-sm font-bold">{resident.scene}</p>
           </div>
         )}
         <p className="rounded-full bg-[#FFE3C2] px-3.5 py-1 text-sm font-bold text-[#B45A0C]">
-          {resident.nickname ? `from. ${resident.nickname}` : "익명 친구가 그렸어요"}
+          {resident.nickname ? t.from(resident.nickname) : t.anonymousFriend}
         </p>
         <button className="btn-secondary w-full" onClick={onClose}>
-          닫기
+          {t.close}
         </button>
       </div>
     </div>

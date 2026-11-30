@@ -15,6 +15,8 @@ import {
   type User,
 } from "firebase/auth";
 import { useEffect, useState } from "react";
+import { requestLocale } from "@/lib/data/locale";
+import { authText } from "@/lib/i18n/messages/auth";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -39,7 +41,7 @@ function getClientAuth(): Auth | null {
 /** 구글 로그인 창을 연다. 버튼 클릭 안에서 바로 불러야 팝업이 막히지 않는다 */
 export async function signInWithGoogle(): Promise<User> {
   const a = getClientAuth();
-  if (!a) throw new Error("로그인을 쓸 수 없어요.");
+  if (!a) throw new Error(authText[requestLocale()].unavailable);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const result = await signInWithPopup(a, provider);

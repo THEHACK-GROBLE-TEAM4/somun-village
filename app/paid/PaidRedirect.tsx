@@ -1,9 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { CenterMessage, LinkButton } from "@/app/_components/ui";
 import { refreshVillage } from "@/lib/data";
+import { LocaleProvider } from "@/lib/i18n/context";
+import { HOME_PATH, pickLocale, type Locale } from "@/lib/i18n/locale";
+import { paidText } from "@/lib/i18n/messages/unlock";
 import { readLastCheckout } from "@/lib/owner";
 
 /** 결제 반영(웹훅)을 기다리는 간격과 최대 시간 */
@@ -15,6 +18,20 @@ type State =
   | { status: "unknown" }
   | { status: "slow"; villageId: string };
 
+const noSubscribe = () => () => {};
+
+/**
+ * 이 화면의 언어. 마을 밖(그로블이 돌려보내는 주소)이라 결제할 때 남긴 언어를 쓰고,
+ * 없으면 브라우저 언어. 서버에서 그릴 때는 모르므로 null
+ */
+function usePaidLocale(): Locale | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => readLastCheckout()?.locale ?? pickLocale(navigator.languages ?? []),
+    () => null,
+  );
+}
+
 /**
  * 그로블 결제를 마치고 돌아오는 곳. 결제창으로 떠나기 전에 남긴 마을로 리포트를 연다.
  * 웹훅이 아직 반영되지 않았으면 잠깐 기다렸다가 넘어간다.
@@ -22,6 +39,12 @@ type State =
 export function PaidRedirect() {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "checking" });
+  const locale = usePaidLocale();
+
+  // 탭 제목도 화면 언어로 (페이지 메타데이터는 한국어 고정)
+  useEffect(() => {
+    if (locale) document.title = paidText[locale].pageTitle;
+  }, [locale]);
 
   useEffect(() => {
     const last = readLastCheckout();
@@ -61,33 +84,37 @@ export function PaidRedirect() {
     };
   }, [router]);
 
+  // 언어를 알기 전(서버 렌더·첫 그리기)에는 빈 화면
+  if (!locale) return <CenterMessage>{null}</CenterMessage>;
+  const t = paidText[locale];
+
+  let body: React.ReactNode;
   if (state.status === "unknown") {
-    return (
-      <CenterMessage action={<LinkButton href="/">처음 화면으로</LinkButton>}>
-        결제해 주셔서 고마워요!
+    body = (
+      <CenterMessage action={<LinkButton href={HOME_PATH[locale]}>{t.home}</LinkButton>}>
+        {t.thanks}
         <br />
-        리포트는 결제한 브라우저에서 마을 관리 링크로 들어가면 볼 수 있어요.
+        {t.thanksHint}
       </CenterMessage>
     );
-  }
-  if (state.status === "slow") {
-    return (
+  } else if (state.status === "slow") {
+    body = (
       <CenterMessage
-        action={
-          <LinkButton href={`/v/${state.villageId}/unlock`}>결제 확인 화면으로</LinkButton>
-        }
+        action={<LinkButton href={`/v/${state.villageId}/unlock`}>{t.toUnlock}</LinkButton>}
       >
-        결제 확인이 늦어지고 있어요.
+        {t.slow}
         <br />
-        확인되면 리포트가 자동으로 열려요.
+        {t.slowHint}
+      </CenterMessage>
+    );
+  } else {
+    body = (
+      <CenterMessage>
+        {t.checking}
+        <br />
+        {t.checkingHint}
       </CenterMessage>
     );
   }
-  return (
-    <CenterMessage>
-      결제를 확인하고 있어요…
-      <br />
-      곧 리포트로 넘어가요.
-    </CenterMessage>
-  );
+  return <LocaleProvider locale={locale}>{body}</LocaleProvider>;
 }

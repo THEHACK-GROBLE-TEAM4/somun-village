@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { useMessages } from "@/lib/i18n/context";
+import { commonText } from "@/lib/i18n/messages/common";
 import { Button } from "./ui";
 
 const noSubscribe = () => () => {};
@@ -21,6 +23,7 @@ export function CopyField({
   /** 주면 공유 버튼이 생긴다 (휴대폰의 공유 창). 공유할 때는 링크만 넘긴다 */
   shareText?: string;
 }) {
+  const t = useMessages(commonText);
   const [copied, setCopied] = useState(false);
   const origin = useOrigin();
   // 보여 주는 주소: https 부터 전체. # 뒤(관리 링크의 열쇠)는 가린다
@@ -34,7 +37,7 @@ export function CopyField({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("아래 링크를 복사해 주세요", url());
+      window.prompt(t.copyLinkPrompt, url());
     }
   }
 
@@ -55,9 +58,9 @@ export function CopyField({
         {shown}
       </p>
       <div className="flex gap-2">
-        {shareText && <Button onClick={share}>공유하기</Button>}
+        {shareText && <Button onClick={share}>{t.share}</Button>}
         <Button variant="secondary" onClick={copy}>
-          {copied ? "복사했어요" : copyLabel}
+          {copied ? t.copied : copyLabel}
         </Button>
       </div>
     </div>
