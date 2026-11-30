@@ -2,6 +2,17 @@
 import { formatPrice } from "../format";
 import { defineMessages } from "../messages";
 
+/**
+ * 해외 사용자용 그로블 결제창 안내. 결제창은 한국어뿐이라 누를 버튼의 한국어 글자를 그대로 보여 주고 뜻을 붙인다.
+ * (그로블은 언어 설정이 없고, 결제창 HTML은 우리가 바꿀 수 없다)
+ */
+export type CheckoutGuide = {
+  title: string;
+  intro: string;
+  steps: { ko: string; text: string }[];
+  translateTip: string;
+};
+
 export const unlockText = defineMessages({
   ko: {
     ownerOnly: "마을 주인만 리포트를 열 수 있어요.",
@@ -17,7 +28,7 @@ export const unlockText = defineMessages({
       `지난 리포트 이후 새 주민 ${newCount}명. 친구 ${total}명의 답 전체로 리포트를 처음부터 새로 써요. 지난 리포트는 그대로 남아요.`,
     firstBody: "그로블 결제창에서 결제하면 리포트가 자동으로 열려요.",
     /** 해외 사용자에게 결제창 안내 (한국어 화면에는 없다) */
-    checkoutNote: null as string | null,
+    checkoutGuide: null as CheckoutGuide | null,
     opening: "결제창 여는 중…",
     reopen: "결제창 다시 열기",
     pay: "그로블에서 결제하기",
@@ -41,8 +52,17 @@ export const unlockText = defineMessages({
     againBody: (newCount: number, total: number) =>
       `${newCount} new ${newCount === 1 ? "resident" : "residents"} since your last report. We'll rewrite it from scratch using all ${total} friends' answers. Your previous report stays saved.`,
     firstBody: "Pay on the Groble checkout page and your report unlocks automatically.",
-    checkoutNote:
-      `Heads up: checkout runs on Groble, a Korean payment service. The page is in Korean and charges ${formatPrice("en")} in KRW. Cards issued outside Korea may not be accepted.`,
+    checkoutGuide: {
+      title: "Heads up: the checkout page is in Korean",
+      intro: `Checkout runs on Groble, a Korean payment service, and charges ${formatPrice("en")} in KRW. Here's what to tap:`,
+      steps: [
+        { ko: "인증번호 받기", text: "Enter your phone number, tap this to get a code, then type the code in. A Korean mobile number may be required." },
+        { ko: "카드번호 입력", text: "Pick this payment method and enter your card. Cards issued outside Korea may not be accepted." },
+        { ko: "전체 동의", text: "Agree to the terms." },
+        { ko: "리포트 열기", text: "This is the pay button. Your report unlocks automatically once you've paid." },
+      ],
+      translateTip: "Prefer English? Chrome offers to translate the page. In Safari, tap aA → Translate to English.",
+    },
     opening: "Opening checkout…",
     reopen: "Reopen checkout",
     pay: "Pay with Groble",
@@ -65,8 +85,17 @@ export const unlockText = defineMessages({
     againBody: (newCount: number, total: number) =>
       `前回のレポートのあとに新しい住民が${newCount}人。友だち${total}人の答えすべてで、レポートを最初から書き直します。前回のレポートもそのまま残ります。`,
     firstBody: "Grobleの決済画面で支払うと、レポートが自動で開きます。",
-    checkoutNote:
-      `ご注意: 決済は韓国の決済サービスGrobleで行います。決済画面は韓国語で、${formatPrice("ja")}(韓国ウォン)が請求されます。韓国以外で発行されたカードは使えない場合があります。`,
+    checkoutGuide: {
+      title: "ご注意: 決済画面は韓国語です",
+      intro: `決済は韓国の決済サービスGrobleで行い、${formatPrice("ja")}(韓国ウォン)が請求されます。押すところはこちら:`,
+      steps: [
+        { ko: "인증번호 받기", text: "電話番号を入れてここを押し、届いた認証番号を入力します。韓国の携帯番号が必要な場合があります。" },
+        { ko: "카드번호 입력", text: "決済手段からこれを選び、カード番号を入力します。韓国以外で発行されたカードは使えない場合があります。" },
+        { ko: "전체 동의", text: "規約にまとめて同意します。" },
+        { ko: "리포트 열기", text: "これが支払いボタンです。支払いが終わるとレポートが自動で開きます。" },
+      ],
+      translateTip: "日本語で見たいときは、Chromeなら翻訳の案内が出ます。Safariは「ぁあ」→「日本語に翻訳」を押してください。",
+    },
     opening: "決済画面を開いています…",
     reopen: "決済画面をもう一度開く",
     pay: "Grobleで支払う",
