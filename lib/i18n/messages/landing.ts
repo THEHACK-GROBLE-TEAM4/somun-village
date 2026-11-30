@@ -41,7 +41,7 @@ export const landingText = defineMessages({
   },
   ja: {
     heroTitle: ["友だちが描いた", "わたしの村"],
-    heroSub: ["友だちから見たわたしって、どんなキャラ？", "リンクひとつで、友だちがわたしの村をにぎやかにしてくれます。"],
+    heroSub: ["友だちから見たわたしって、どんなキャラ？", "リンクひとつで、友だちが村をにぎやかに。"],
     bubble: "うちの村に遊びに来て！",
     stepsTitle: "こんなふうに進みます",
     steps: [
