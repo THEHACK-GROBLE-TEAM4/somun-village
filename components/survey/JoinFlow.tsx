@@ -10,7 +10,7 @@ import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
 import { useLocale, useMessages } from "@/lib/i18n/context";
-import { type Locale, toLocale } from "@/lib/i18n/locale";
+import { HOME_PATH, type Locale, toLocale } from "@/lib/i18n/locale";
 import { keepWords } from "@/lib/i18n/messages/common";
 import { joinText, NAME_MAX, NICKNAME_MAX } from "@/lib/i18n/messages/survey";
 import { isComplete, questionsFor, renderText, sectionLabel } from "@/lib/survey/questions";
@@ -127,12 +127,13 @@ export function JoinFlow({ villageId }: { villageId: string }) {
 }
 
 function Missing() {
+  const locale = useLocale();
   const t = useMessages(joinText);
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <p className="text-lg font-bold">{t.missingTitle}</p>
       <p className="text-sm opacity-70">{t.missingDesc}</p>
-      <Link href="/" className="btn-secondary">
+      <Link href={HOME_PATH[locale]} className="btn-secondary">
         {t.makeMyVillage}
       </Link>
     </main>
@@ -495,23 +496,22 @@ function Done({
         <h1 className="text-xl font-bold">{t.doneTitle}</h1>
         <p className="text-sm opacity-70">{t.doneDesc(owner)}</p>
       </div>
-      <div className="flex w-full flex-col gap-2">
-        <Link
-          href={residentId ? `/v/${villageId}?welcome=${residentId}` : `/v/${villageId}`}
-          className="btn-secondary"
-        >
-          {t.goVillage}
-        </Link>
-      </div>
       {/* 주인에게 입주 알리기: 리포트 조건을 채운 순간 주인을 다시 불러온다 */}
       <NotifyOwnerCard villageId={villageId} owner={owner} />
-      <div className="mt-4 flex w-full flex-col gap-2 rounded-3xl bg-white p-5">
-        <p className="text-sm font-bold">{t.ctaTitle}</p>
-        <p className="text-xs opacity-60">{t.ctaDesc}</p>
-        <Link href="/" className="btn-primary">
+      {/* 친구를 새 마을 주인으로: 답을 마친 지금이 제일 해 보고 싶은 순간이라 마을 보러 가기보다 위에 둔다 */}
+      <div className="flex w-full flex-col gap-2 rounded-3xl border-2 border-[#F5A04A] bg-white p-5">
+        <p className="text-base font-bold">{t.ctaTitle}</p>
+        <p className="text-xs leading-relaxed opacity-60">{t.ctaDesc}</p>
+        <Link href={HOME_PATH[locale]} className="btn-primary">
           {t.ctaButton}
         </Link>
       </div>
+      <Link
+        href={residentId ? `/v/${villageId}?welcome=${residentId}` : `/v/${villageId}`}
+        className="btn-secondary w-full"
+      >
+        {t.goVillage}
+      </Link>
     </main>
   );
 }

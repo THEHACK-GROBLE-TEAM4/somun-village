@@ -11,7 +11,7 @@ import "@/components/survey/survey.css";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { getVillage, listResidents, mayorHouseState, newResidentsSinceReport } from "@/lib/data";
 import { useLocale, useMessages } from "@/lib/i18n/context";
-import type { Locale } from "@/lib/i18n/locale";
+import { HOME_PATH, type Locale } from "@/lib/i18n/locale";
 import { keepWords } from "@/lib/i18n/messages/common";
 import { villageText } from "@/lib/i18n/messages/village";
 import { optionLabel } from "@/lib/survey/questions";
@@ -123,7 +123,7 @@ export function VillageView({ villageId }: { villageId: string }) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="text-lg font-bold">{t.missingTitle}</p>
-        <Link href="/" className="btn-secondary">
+        <Link href={HOME_PATH[locale]} className="btn-secondary">
           {t.makeMyVillage}
         </Link>
       </main>
@@ -316,7 +316,7 @@ export function VillageView({ villageId }: { villageId: string }) {
           <div className="mt-4 flex flex-col gap-2 rounded-3xl bg-white p-5">
             <p className="text-base font-bold">{t.ctaTitle}</p>
             <p className="text-xs leading-relaxed opacity-60">{t.ctaDesc(MIN_RESIDENTS_FOR_REPORT)}</p>
-            <Link href="/" className="btn-primary">
+            <Link href={HOME_PATH[locale]} className="btn-primary">
               {t.ctaButton}
             </Link>
           </div>

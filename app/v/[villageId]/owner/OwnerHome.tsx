@@ -67,6 +67,21 @@ export function OwnerHome({ villageId }: { villageId: string }) {
   const remaining = Math.max(0, MIN_RESIDENTS_FOR_REPORT - count);
   const unlocked = village.reportVersion > 0;
   const newCount = newResidentsSinceReport(village);
+  // 리포트 조건이 덜 찼으면 지금 할 일은 친구 모으기 하나라서 모집 카드를 맨 위로 올린다
+  const recruiting = !unlocked && remaining > 0;
+  const recruitCard = (
+    <Card highlight={recruiting}>
+      <h2 className={recruiting ? `text-lg font-bold ${keep}` : "font-semibold"}>
+        {recruiting ? t.recruitTitleLeft(remaining) : t.recruitTitle}
+      </h2>
+      <p className={`mt-1 mb-3 text-sm text-[#7A6250] ${keep}`}>{t.recruitBody}</p>
+      <CopyField
+        path={joinPath(village.id)}
+        copyLabel={t.copyLink}
+        shareText={t.shareText(village.ownerName)}
+      />
+    </Card>
+  );
 
   return (
     <main className="flex flex-1 flex-col gap-4 p-6">
@@ -77,6 +92,8 @@ export function OwnerHome({ villageId }: { villageId: string }) {
         </div>
         <LanguageSwitcher current={locale} className="shrink-0" />
       </header>
+
+      {recruiting && recruitCard}
 
       <Card>
         <p className="text-sm text-[#7A6250]">{t.residents}</p>
@@ -128,15 +145,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
         </div>
       </Card>
 
-      <Card>
-        <h2 className="font-semibold">{t.recruitTitle}</h2>
-        <p className="mt-1 mb-3 text-sm text-[#7A6250]">{t.recruitBody}</p>
-        <CopyField
-          path={joinPath(village.id)}
-          copyLabel={t.copyLink}
-          shareText={t.shareText(village.ownerName)}
-        />
-      </Card>
+      {!recruiting && recruitCard}
 
       {!linked && !byAccountOnly && (
         <LinkAccountCard villageId={village.id} ownerToken={ownerToken} onLinked={reload} />

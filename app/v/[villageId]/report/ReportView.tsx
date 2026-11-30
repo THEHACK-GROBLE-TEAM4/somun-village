@@ -182,7 +182,6 @@ export function ReportView({
         ownerName={ownerName}
         residentCount={report.residentCount}
         title={analysis?.title}
-        className="flex h-13 w-full items-center justify-center rounded-2xl border-2 border-[#EFE4D6] bg-white px-4 text-base font-bold text-[#5A3E2B] transition active:translate-y-0.5 disabled:opacity-40"
       />
 
       <ChangesSection report={report} ownerName={ownerName} />
@@ -290,7 +289,20 @@ export function ReportView({
         </div>
       </details>
 
-      <LinkButton href={`/v/${villageId}`}>{t.meetMayor}</LinkButton>
+      {/* 다 읽은 뒤가 올리고 싶은 순간이라 끝에도 한 번 더 둔다 (친구들이 스토리를 보고 들어온다) */}
+      <Card highlight>
+        <p className={`mb-3 text-base font-bold ${keep}`}>{t.shareEndTitle}</p>
+        <SaveSpecialStoryButton
+          special={card}
+          ownerName={ownerName}
+          residentCount={report.residentCount}
+          title={analysis?.title}
+        />
+      </Card>
+
+      <LinkButton href={`/v/${villageId}`} variant="secondary">
+        {t.meetMayor}
+      </LinkButton>
     </main>
   );
 }

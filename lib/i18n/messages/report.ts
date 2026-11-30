@@ -51,6 +51,7 @@ export const reportText = defineMessages({
     statsTitle: "문항별 통계",
     people: (n: number) => `${n}명`,
     meetMayor: "마을에서 이장님 만나기",
+    shareEndTitle: "친구들이 본 내 모습, 스토리에 올려 보세요",
     // 분석 본문이 없을 때 집계로 쓰는 글
     fallbackImpression: (before: string, after: string) =>
       `처음엔 「${before}」 사람이었는데, 지금 보니 「${after}」 사람이래요.`,
@@ -102,6 +103,7 @@ export const reportText = defineMessages({
     statsTitle: "Stats by question",
     people: (n: number) => `${n}`,
     meetMayor: "Meet the Mayor in your village",
+    shareEndTitle: "Share how your friends see you on your story",
     fallbackImpression: (before: string, after: string) =>
       `First impression: “${before}”. Now that they know you: “${after}”.`,
     fallbackYear: (keyword: string, channel: string, catchphrase: string) =>
@@ -151,6 +153,7 @@ export const reportText = defineMessages({
     statsTitle: "質問ごとの集計",
     people: (n: number) => `${n}人`,
     meetMayor: "村で村長さんに会う",
+    shareEndTitle: "友だちから見たあなた、ストーリーでシェアしよう",
     fallbackImpression: (before: string, after: string) =>
       `第一印象は「${before}」。でも今は「${after}」なんだって。`,
     fallbackYear: (keyword: string, channel: string, catchphrase: string) =>
