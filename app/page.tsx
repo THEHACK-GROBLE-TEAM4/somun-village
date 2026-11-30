@@ -45,16 +45,13 @@ export default function LandingPage() {
     <main className="flex flex-1 flex-col">
       {/* 첫 화면: 제목 + 마을 그림 */}
       <section className="lp-hero relative overflow-hidden">
-        <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center">
-          <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-[#C96A12] shadow-[0_1px_0_rgba(90,62,43,0.08)]">
-            🏡 주민 모집 중
-          </span>
-          <h1 className="mt-3 text-[34px] leading-[1.15] font-black tracking-tight text-[#4A3222]">
-            친구가 그린
-            <br />
-            나의 마을
+        <div className="relative z-10 flex flex-col items-center px-5 pt-7 text-center">
+          <h1 className="w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo.webp" alt="프렌빌 friend-vill" width={960} height={355} className="lp-logo mx-auto h-auto w-[92%]" />
+            <span className="mt-2 block text-[19px] font-extrabold tracking-tight text-[#4A3222]">친구가 그린 나의 마을</span>
           </h1>
-          <p className="mt-3 text-[15px] text-[#7A5A3E] break-keep">
+          <p className="mt-1.5 text-[15px] text-[#7A5A3E] break-keep">
             친구들 눈에 나는 어떤 캐릭터일까?
             <br />
             링크 하나로 친구들이 내 마을을 채워 줘요.

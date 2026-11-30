@@ -6,5 +6,5 @@ export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export default function Image() {
-  return villageOgImage(TAGLINE, "친구들이 그려 준 내 캐릭터가 입주해요", 3);
+  return villageOgImage(TAGLINE, "친구들이 그려 준 내 캐릭터가 입주해요");
 }
