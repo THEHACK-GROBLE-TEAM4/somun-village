@@ -1,8 +1,10 @@
-// 마을 링크 미리보기 이미지: "○○네 마을 주민 모집 중" + 주민 수만큼 집이 찬 마을
+// 마을 링크 미리보기 이미지: "○○네 마을 주민 모집 중" + 주민 수만큼 집이 찬 마을. 글은 마을 언어로
+import { OG_CONTENT_TYPE, OG_SIZE, villageOgImage } from "@/lib/og";
+import { toLocale } from "@/lib/i18n/locale";
+import { ogText } from "@/lib/i18n/messages/meta";
 import { getStore } from "@/lib/server/store";
-import { BRAND, OG_CONTENT_TYPE, OG_SIZE, TAGLINE, villageOgImage } from "@/lib/og";
 
-export const alt = `${BRAND} — 주민 모집 중`;
+export const alt = "FRIENDVILL";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
@@ -12,12 +14,15 @@ export default async function Image({ params }: { params: Promise<{ villageId: s
     .then((store) => store.getVillage(villageId))
     .catch(() => null);
   if (!village) {
-    return villageOgImage(TAGLINE, "친구들이 그려 준 내 캐릭터가 입주해요", 3);
+    return villageOgImage(ogText.ko.tagline, ogText.ko.taglineSub, 3);
   }
+  const locale = toLocale(village.locale);
+  const t = ogText[locale];
   const count = village.residentCount;
   return villageOgImage(
-    `${village.ownerName}네 마을`,
-    count > 0 ? `주민 모집 중 · 지금 ${count}명` : "첫 번째 주민을 모집해요",
+    t.villageTitle(village.ownerName),
+    count > 0 ? t.recruiting(count) : t.firstResident,
     count,
+    locale,
   );
 }

@@ -7,6 +7,7 @@
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
 import { currentIdToken } from "@/lib/firebase-client";
 import type { Locale } from "@/lib/i18n/locale";
+import { commonText } from "@/lib/i18n/messages/common";
 import { requestLocale } from "./locale";
 import type {
   Answers,
@@ -44,13 +45,13 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
       cache: "no-store",
     });
   } catch {
-    throw new Error("연결이 불안정해요. 다시 시도해 주세요.");
+    throw new Error(commonText[requestLocale()].networkError);
   }
   const data = (await response.json().catch(() => null)) as
     | (T & { error?: string })
     | null;
   if (!response.ok || !data) {
-    throw new ApiError(data?.error ?? "잠시 후 다시 시도해 주세요.", response.status, data);
+    throw new ApiError(data?.error ?? commonText[requestLocale()].retryLater, response.status, data);
   }
   return data;
 }
@@ -86,7 +87,8 @@ export function getVillageWithResidents(
   const value = api<VillageWithResidents>(villagePath(villageId)).catch(
     (error: Error) => {
       recent.delete(villageId);
-      if (error.message === "마을을 찾을 수 없어요.") return null;
+      // 서버가 오류 문구를 화면 언어로 바꿔 보내므로 문구 대신 상태 코드로 본다
+      if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     },
   );

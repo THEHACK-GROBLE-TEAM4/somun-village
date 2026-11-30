@@ -1,12 +1,19 @@
+"use client";
 /**
  * 특별 캐릭터 카드 (담당: B). 데이터는 A의 리포트(report.specialCharacter)를 그대로 받는다.
  * 능력치 카드처럼: 칭호 → 캐릭터 → 첫인상에서 지금 → 성격 온도 → 능력치(사람마다 두드러진 3개) → 기술(모두가 인정한 나, 알쏭달쏭한 나)
  *
  *   <SpecialCard special={withCardStats(report)} ownerName="세은" residentCount={7} version={1} />
  *   <SpecialCard ... locked />   // 결제 전 티저: 실루엣과 물음표
+ *
+ * 글은 화면 언어(useLocale)로 쓴다. 아래 도우미 함수(specialTitle, abilityRows)는 스토리 이미지에서도 쓰여서 locale 을 받는다.
  */
+import { useLocale, useMessages } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/locale";
+import { cardText } from "@/lib/i18n/messages/card";
+import { keepWords } from "@/lib/i18n/messages/common";
 import { choiceText, questionText } from "@/lib/report/labels";
-import { ABILITY_LABEL, ABILITY_SHOWN, warmthLabel } from "@/lib/report/card";
+import { ABILITY_LABELS, ABILITY_SHOWN, warmthLabel } from "@/lib/report/card";
 import { optionLabel } from "@/lib/survey/questions";
 import { ROLE } from "@/lib/survey/roles";
 import type {
@@ -24,8 +31,8 @@ import { Character } from "./Character";
 /** 카드 머리말에 붙는 해 (연말 회고) */
 export const CARD_YEAR = 2026;
 
-export function choiceLabel(q: QuestionId, id: ChoiceId) {
-  return id ? optionLabel(q, id) : "-";
+export function choiceLabel(q: QuestionId, id: ChoiceId, locale: Locale = "ko") {
+  return id ? optionLabel(q, id, locale) : "-";
 }
 
 /**
@@ -33,9 +40,9 @@ export function choiceLabel(q: QuestionId, id: ChoiceId) {
  * 키워드가 뒷말에 이미 들어 있으면 뒷말만 쓴다.
  * 리포트 분석 본문이 있으면 그 칭호(title prop)를 대신 쓴다.
  */
-export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
-  const keyword = sc.keyword ? optionLabel(ROLE.keyword, sc.keyword) : "";
-  const award = sc.award ? optionLabel(ROLE.award, sc.award) : "";
+export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">, locale: Locale = "ko") {
+  const keyword = sc.keyword ? optionLabel(ROLE.keyword, sc.keyword, locale) : "";
+  const award = sc.award ? optionLabel(ROLE.award, sc.award, locale) : "";
   if (keyword && award && award.includes(keyword)) return award;
   return [keyword, award].filter(Boolean).join(" ");
 }
@@ -44,9 +51,12 @@ export function specialTitle(sc: Pick<SpecialCharacter, "keyword" | "award">) {
  * 능력치 막대 줄: 그 사람이 두드러진 능력치 3개 (성격 온도는 따로 온도계로 그린다).
  * 결제 전(abilities 없음)에는 이름도 숨긴 "???" 3줄
  */
-export function abilityRows(abilities: Abilities | null): { label: string; value: number | null }[] {
+export function abilityRows(
+  abilities: Abilities | null,
+  locale: Locale = "ko",
+): { label: string; value: number | null }[] {
   if (!abilities) return Array.from({ length: ABILITY_SHOWN }, () => ({ label: "???", value: null }));
-  return abilities.top.map((a) => ({ label: ABILITY_LABEL[a.key], value: a.score }));
+  return abilities.top.map((a) => ({ label: ABILITY_LABELS[locale][a.key], value: a.score }));
 }
 
 /** 눈송이 (24×24 안에 그린다. HTML·스토리 SVG 둘 다 쓴다) */
@@ -93,6 +103,7 @@ function Label({ children }: { children: React.ReactNode }) {
 
 /** "3명 중 2명" 비율 막대 */
 function ShareBar({ count, answered }: { count: number; answered: number }) {
+  const t = useMessages(cardText);
   return (
     <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#8A7360]">
       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#EFE4D6]">
@@ -101,9 +112,7 @@ function ShareBar({ count, answered }: { count: number; answered: number }) {
           style={{ width: `${answered > 0 ? Math.round((count / answered) * 100) : 0}%` }}
         />
       </span>
-      <span className="shrink-0 tabular-nums">
-        {answered}명 중 {count}명
-      </span>
+      <span className="shrink-0 tabular-nums">{t.ratio(answered, count)}</span>
     </div>
   );
 }
@@ -119,11 +128,12 @@ function ImpressionBox({
   questionId: QuestionId;
   ownerName: string;
 }) {
+  const locale = useLocale();
   return (
     <div className="flex min-w-0 flex-1 flex-col rounded-2xl bg-white px-2.5 py-2">
       <p className="text-[10px] font-bold text-[#8A7360]">{label}</p>
-      <p className="mt-0.5 flex-1 text-[13px] leading-snug font-bold break-keep text-[#4A3222]">
-        {pick ? choiceText(questionId, pick.choiceId, ownerName) : "—"}
+      <p className={`mt-0.5 flex-1 text-[13px] leading-snug font-bold ${keepWords(locale)} text-[#4A3222]`}>
+        {pick ? choiceText(questionId, pick.choiceId, ownerName, locale) : "—"}
       </p>
       {pick && <ShareBar count={pick.count} answered={pick.answered} />}
     </div>
@@ -132,15 +142,16 @@ function ImpressionBox({
 
 /** 첫인상 → 지금 */
 function ImpressionRow({ shift, ownerName }: { shift: ImpressionShift; ownerName: string }) {
+  const t = useMessages(cardText);
   return (
     <section className="flex flex-col gap-1.5">
-      <Label>첫인상 → 지금</Label>
+      <Label>{t.impressionTitle}</Label>
       <div className="flex items-stretch gap-1.5">
-        <ImpressionBox label="처음엔" pick={shift.before} questionId={ROLE.impression} ownerName={ownerName} />
+        <ImpressionBox label={t.before} pick={shift.before} questionId={ROLE.impression} ownerName={ownerName} />
         <span className="self-center text-lg font-black text-[#F08A24]" aria-hidden>
           →
         </span>
-        <ImpressionBox label="지금은" pick={shift.after} questionId={ROLE.now} ownerName={ownerName} />
+        <ImpressionBox label={t.after} pick={shift.after} questionId={ROLE.now} ownerName={ownerName} />
       </div>
     </section>
   );
@@ -148,17 +159,19 @@ function ImpressionRow({ shift, ownerName }: { shift: ImpressionShift; ownerName
 
 /** 성격 온도계: 왼쪽 눈송이(차가움) ~ 오른쪽 해(따뜻함), 어느 쪽에 가까운지 점으로 */
 function Thermometer({ warmth }: { warmth: number | null }) {
+  const locale = useLocale();
+  const t = cardText[locale];
   const pct = warmth === null ? 50 : Math.min(100, Math.max(0, warmth));
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
-        <Label>성격 온도</Label>
+        <Label>{t.warmthTitle}</Label>
         <p className="text-xs font-extrabold text-[#4A3222]">
-          {warmth === null ? "??°" : `${warmth}° · ${warmthLabel(warmth)}`}
+          {warmth === null ? "??°" : `${warmth}° · ${warmthLabel(warmth, locale)}`}
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Glyph label="차가움">
+        <Glyph label={t.cold}>
           <SnowGlyph />
         </Glyph>
         <div className="relative h-3 flex-1 rounded-full bg-gradient-to-r from-[#BFE0FA] via-[#FFE7B8] to-[#F08A24]">
@@ -169,7 +182,7 @@ function Thermometer({ warmth }: { warmth: number | null }) {
             />
           )}
         </div>
-        <Glyph label="따뜻함">
+        <Glyph label={t.warm}>
           <SunGlyph />
         </Glyph>
       </div>
@@ -179,16 +192,24 @@ function Thermometer({ warmth }: { warmth: number | null }) {
 
 /** 능력치: 그 사람이 두드러진 3개 */
 function AbilityBars({ abilities }: { abilities: Abilities | null }) {
-  const rows = abilityRows(abilities);
+  const locale = useLocale();
+  const rows = abilityRows(abilities, locale);
   if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-1.5">
-      <Label>능력치</Label>
+      <Label>{cardText[locale].abilitiesTitle}</Label>
       <dl className="flex flex-col gap-1.5">
         {rows.map(({ label, value }, i) => {
           return (
             <div key={i} className="flex items-center gap-2">
-              <dt className="w-12 shrink-0 text-xs font-bold text-[#5A3E2B]">{label}</dt>
+              {/* 영어·일본어 능력치 이름(Leadership, 不思議ちゃん度)은 길어서 칸을 넓힌다 */}
+              <dt
+                className={`shrink-0 text-xs font-bold text-[#5A3E2B] ${
+                  locale === "ko" ? "w-12" : "w-[5.5rem] leading-tight"
+                }`}
+              >
+                {label}
+              </dt>
               <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#EFE4D6]">
                 <span
                   className="block h-full rounded-full bg-gradient-to-r from-[#F5A04A] to-[#F08A24]"
@@ -218,14 +239,15 @@ function Move({
   answer: string;
   power?: string;
 }) {
+  const locale = useLocale();
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-extrabold text-[#C96A12]">{name}</p>
         {power && <p className="shrink-0 text-xs font-black tabular-nums text-[#4A3222]">{power}</p>}
       </div>
-      <p className="text-[11px] leading-snug break-keep text-[#8A7360]">{question}</p>
-      <p className="text-sm leading-snug font-bold break-keep text-[#4A3222]">{answer}</p>
+      <p className={`text-[11px] leading-snug ${keepWords(locale)} text-[#8A7360]`}>{question}</p>
+      <p className={`text-sm leading-snug font-bold ${keepWords(locale)} text-[#4A3222]`}>{answer}</p>
     </div>
   );
 }
@@ -240,24 +262,26 @@ function Moves({
   mystery: MysteryQuestion | null;
   ownerName: string;
 }) {
+  const locale = useLocale();
+  const t = cardText[locale];
   if (!consensus && !mystery) return null;
   return (
     <section className="flex flex-col gap-2 rounded-2xl bg-white p-3">
       {consensus && (
         <Move
-          name={consensus.count === consensus.answered ? "모두가 인정한 나 · 만장일치" : "모두가 인정한 나"}
-          question={questionText(consensus.questionId, ownerName)}
-          answer={choiceText(consensus.questionId, consensus.choiceId, ownerName)}
+          name={consensus.count === consensus.answered ? t.unanimous : t.consensus}
+          question={questionText(consensus.questionId, ownerName, locale)}
+          answer={choiceText(consensus.questionId, consensus.choiceId, ownerName, locale)}
           power={`${consensus.count}/${consensus.answered}`}
         />
       )}
       {consensus && mystery && <hr className="border-[#EFE4D6]" />}
       {mystery && (
         <Move
-          name="알쏭달쏭한 나"
-          question={questionText(mystery.questionId, ownerName)}
+          name={t.mystery}
+          question={questionText(mystery.questionId, ownerName, locale)}
           answer={mystery.top
-            .map((t) => `${choiceText(mystery.questionId, t.choiceId, ownerName)} ${t.count}`)
+            .map((top) => `${choiceText(mystery.questionId, top.choiceId, ownerName, locale)} ${top.count}`)
             .join(" · ")}
         />
       )}
@@ -282,6 +306,8 @@ export function SpecialCard({
   /** 리포트 분석 본문의 칭호. 없으면 키워드+어떤 사람 조합 */
   title?: string | null;
 }) {
+  const locale = useLocale();
+  const t = cardText[locale];
   const sc = locked ? null : (special ?? null);
   const agreed = sc?.agreedCount ?? 0;
 
@@ -298,15 +324,15 @@ export function SpecialCard({
         <header className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-[#8A7360]">
-              {CARD_YEAR} 한 해 동안 친구들이 본 {ownerName}
+              {t.yearHeader(CARD_YEAR, ownerName)}
             </p>
-            <h3 className="mt-0.5 text-[22px] leading-tight font-black break-keep text-[#4A3222]">
-              {sc ? title || specialTitle(sc) || "우리 마을 이장님" : "???"}
+            <h3 className={`mt-0.5 text-[22px] leading-tight font-black ${keepWords(locale)} text-[#4A3222]`}>
+              {sc ? title || specialTitle(sc, locale) || t.defaultTitle : "???"}
             </h3>
           </div>
           {agreed > 0 && (
             <span className="shrink-0 rounded-full bg-[#F08A24] px-2.5 py-1 text-xs font-extrabold text-white">
-              찰떡 {agreed}
+              {t.agreed(agreed)}
             </span>
           )}
         </header>
@@ -320,17 +346,17 @@ export function SpecialCard({
           }`}
         >
           {sc ? (
-            <Character parts={sc.parts} size={170} crown title={`${ownerName} 특별 캐릭터`} />
+            <Character parts={sc.parts} size={170} crown title={t.characterAlt(ownerName)} />
           ) : (
             <div className="relative">
-              <Character parts={LOCKED_PARTS} size={170} silhouette />
+              <Character parts={LOCKED_PARTS} size={170} silhouette locale={locale} />
               <span className="absolute inset-0 flex items-center justify-center pt-10 text-6xl font-black text-white/90">
                 ?
               </span>
             </div>
           )}
           <span className="absolute right-2 bottom-2 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-bold text-[#8A7360]">
-            v{version} · 친구 {residentCount}명
+            {t.versionBadge(version, residentCount)}
           </span>
         </div>
 
@@ -345,14 +371,14 @@ export function SpecialCard({
           <>
             <Thermometer warmth={null} />
             <AbilityBars abilities={null} />
-            <p className="text-center text-xs text-[#8A7360] break-keep">
-              결제하면 친구 {residentCount}명이 매긴 능력치와 리포트를 볼 수 있어요
+            <p className={`text-center text-xs text-[#8A7360] ${keepWords(locale)}`}>
+              {t.lockedHint(residentCount)}
             </p>
           </>
         )}
 
         <p className="text-center text-[10px] font-bold text-[#8A7360]">
-          FRIENDVILL · 친구 {residentCount}명이 만든 {ownerName} 카드
+          {t.footer(residentCount, ownerName)}
         </p>
       </div>
     </article>

@@ -124,7 +124,7 @@ export const ABILITY_LABELS: Record<Locale, Record<AbilityKey, string>> = {
   ja: {
     energy: "テンション",
     humor: "笑い",
-    grit: "努力力",
+    grit: "意識高さ",
     leader: "リーダー力",
     quirky: "不思議ちゃん度",
     empathy: "共感力",

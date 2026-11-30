@@ -1,6 +1,9 @@
 /**
  * 9:16 스토리 이미지 그림 (담당: B). 1080 x 1920 SVG.
  * 하단에 서비스 주소를 넣어서 공유 자체가 주민 모집 광고가 되게 한다 (기획서 "공유와 확산").
+ *
+ * 이미지는 화면과 따로(createRoot) 그려서 useLocale() 이 닿지 않는다. 그래서 locale 을 props 로 받는다 (안 주면 한국어).
+ * SVG 글자는 줄바꿈이 없어서 글이 긴 영어·일본어는 어림 폭(textWidth)으로 글자 크기를 정한다. 한국어는 예전 글자 수 기준 그대로.
  */
 import { Character, CHARACTER_VIEWBOX } from "@/components/character/Character";
 import {
@@ -12,23 +15,72 @@ import {
 } from "@/components/character/SpecialCard";
 import { MAYOR_SPOT, placeResidents, SCENE } from "@/components/village/layout";
 import { House, MayorHouse, SceneBackground } from "@/components/village/scene";
+import type { Locale } from "@/lib/i18n/locale";
+import { cardText } from "@/lib/i18n/messages/card";
+import { shareText } from "@/lib/i18n/messages/share";
 import { warmthLabel } from "@/lib/report/card";
 import { choiceText } from "@/lib/report/labels";
 import type { MayorHouseState, QuestionId, Resident, SpecialCharacter, TopChoice } from "@/lib/types";
 import { ROLE } from "@/lib/survey/roles";
-import { STORY, STORY_FONT } from "./exportStory";
+import { STORY, storyFont } from "./exportStory";
 
 const INK = "#5A3E2B";
 const charHeight = (w: number) => (w * CHARACTER_VIEWBOX.height) / CHARACTER_VIEWBOX.width;
 
-function Frame({ bg, children }: { bg: string; children: React.ReactNode }) {
+/**
+ * 어림 글자 폭 (px). 그려 보기 전에는 폭을 알 수 없어서 굵은 글씨 기준으로 넉넉히 어림한다.
+ * 한글·한자·가나·전각은 1em, 공백 0.3em, 대문자·숫자 0.68em, 나머지 라틴 0.58em
+ */
+function textWidth(text: string, size: number): number {
+  let em = 0;
+  for (const c of text) {
+    if (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/.test(c)) em += 1;
+    else if (c === " ") em += 0.3;
+    else if (/[A-Z0-9]/.test(c)) em += 0.68;
+    else em += 0.58;
+  }
+  return em * size;
+}
+
+/** maxWidth 안에 한 줄로 들어가는 가장 큰 글자 크기 (max ~ min) */
+function fitWidth(text: string, maxWidth: number, max: number, min: number): number {
+  const perPx = textWidth(text, 1);
+  if (perPx === 0) return max;
+  return Math.max(min, Math.min(max, Math.floor(maxWidth / perPx)));
+}
+
+/** 가장 작은 글자로도 넘치면 폭에 맞춰 눌러 담는다 (SVG textLength) */
+function squeeze(text: string, size: number, maxWidth: number) {
+  return textWidth(text, size) > maxWidth
+    ? { textLength: maxWidth, lengthAdjust: "spacingAndGlyphs" as const }
+    : {};
+}
+
+/**
+ * 두 줄까지 접기 (영어·일본어 선택지처럼 긴 글). 영어는 단어 단위, 공백 없는 글은 글자 단위로 나눈다.
+ * 한 줄에 들어가면 [글], 아니면 앞줄이 maxWidth 를 넘지 않게 가장 길게 자른 [앞, 뒤]
+ */
+function wrapTwo(text: string, size: number, maxWidth: number): string[] {
+  if (textWidth(text, size) <= maxWidth) return [text];
+  const spaced = text.includes(" ");
+  const words = spaced ? text.split(" ") : [...text];
+  const joiner = spaced ? " " : "";
+  let cut = 1;
+  for (let i = 1; i < words.length; i++) {
+    if (textWidth(words.slice(0, i).join(joiner), size) <= maxWidth) cut = i;
+    else break;
+  }
+  return [words.slice(0, cut).join(joiner), words.slice(cut).join(joiner)];
+}
+
+function Frame({ bg, locale, children }: { bg: string; locale: Locale; children: React.ReactNode }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={`0 0 ${STORY.width} ${STORY.height}`}
       width={STORY.width}
       height={STORY.height}
-      fontFamily={STORY_FONT}
+      fontFamily={storyFont(locale)}
     >
       <rect width={STORY.width} height={STORY.height} fill={bg} />
       {children}
@@ -37,9 +89,11 @@ function Frame({ bg, children }: { bg: string; children: React.ReactNode }) {
 }
 
 function Footer({ line1, site, y = 1790 }: { line1: string; site: string; y?: number }) {
+  // 카드 안쪽 폭(912)에 들어가게 (한국어 문구는 늘 40)
+  const size = fitWidth(line1, 860, 40, 28);
   return (
     <g textAnchor="middle">
-      <text x={540} y={y} fontSize={40} fontWeight={800} fill={INK}>
+      <text x={540} y={y} fontSize={size} fontWeight={800} fill={INK} {...squeeze(line1, size, 860)}>
         {line1}
       </text>
       <text x={540} y={y + 62} fontSize={34} fill={INK} opacity={0.6}>
@@ -55,12 +109,17 @@ export function VillageStory({
   residents,
   mayor,
   site,
+  locale = "ko",
 }: {
   ownerName: string;
   residents: Resident[];
   mayor: MayorHouseState;
   site: string;
+  locale?: Locale;
 }) {
+  const t = shareText[locale];
+  const title = t.storyTitle(ownerName);
+  const titleSize = locale === "ko" ? 88 : fitWidth(title, 940, 88, 56);
   const map = { x: 90, y: 330, w: 900, h: (900 * SCENE.height) / SCENE.width };
   const at = (xPct: number, yPct: number) => ({ x: map.x + (xPct / 100) * map.w, y: map.y + (yPct / 100) * map.h });
   const { placed, emptyLots } = placeResidents(residents);
@@ -69,13 +128,20 @@ export function VillageStory({
   const houseH = (houseW * 52) / 60;
 
   return (
-    <Frame bg="#FDF8EE">
+    <Frame bg="#FDF8EE" locale={locale}>
       <g textAnchor="middle">
-        <text x={540} y={180} fontSize={88} fontWeight={900} fill={INK}>
-          {ownerName}네 마을
+        <text
+          x={540}
+          y={180}
+          fontSize={titleSize}
+          fontWeight={900}
+          fill={INK}
+          {...(locale === "ko" ? {} : squeeze(title, titleSize, 940))}
+        >
+          {title}
         </text>
         <text x={540} y={268} fontSize={50} fontWeight={800} fill="#E07B12">
-          주민 {residents.length}명{residents.length === 0 ? " 모집 중" : ""}
+          {t.storyCount(residents.length)}
         </text>
       </g>
 
@@ -105,7 +171,7 @@ export function VillageStory({
         const w = 240;
         return (
           <g transform={`translate(${p.x - w / 2} ${p.y - (w * 92) / 100 * 0.85})`}>
-            <MayorHouse state={mayor} size={w} />
+            <MayorHouse state={mayor} size={w} locale={locale} />
           </g>
         );
       })()}
@@ -129,12 +195,14 @@ export function VillageStory({
             ? at(Math.min(p.home.x + 6, 92), Math.min(p.home.y + 6, 97))
             : at(p.home.x, p.home.y);
           const h = charHeight(charW);
+          // 이름표: 짧은 이름은 예전처럼 128, 긴 이름(영어 등)은 글 폭에 맞춰 늘린다
+          const tagW = Math.max(128, Math.ceil(textWidth(p.resident.name, 26)) + 28);
           return (
             <g key={p.resident.id}>
               <g transform={`translate(${c.x - charW / 2} ${c.y - h})`}>
                 <Character parts={p.resident.parts} size={charW} />
               </g>
-              <rect x={c.x - 64} y={c.y + 2} width={128} height={38} rx={19} fill="#fff" opacity={0.9} />
+              <rect x={c.x - tagW / 2} y={c.y + 2} width={tagW} height={38} rx={19} fill="#fff" opacity={0.9} />
               <text x={c.x} y={c.y + 31} textAnchor="middle" fontSize={26} fontWeight={800} fill={INK}>
                 {p.resident.name}
               </text>
@@ -142,7 +210,7 @@ export function VillageStory({
           );
         })}
 
-      <Footer line1={`${ownerName}네 마을 주민 구해요`} site={site} />
+      <Footer line1={t.storyFooter(ownerName)} site={site} />
     </Frame>
   );
 }
@@ -153,7 +221,7 @@ const ACCENT = "#C96A12";
 const MUTED = "#8A7360";
 const TRACK = "#EFE4D6";
 
-/** 글자 수에 맞춰 줄이는 글자 크기 (SVG 글자는 줄바꿈이 없다) */
+/** 글자 수에 맞춰 줄이는 글자 크기 (SVG 글자는 줄바꿈이 없다). 한국어 기준 */
 const fit = (text: string, sizes: [max: number, size: number][], min: number) =>
   sizes.find(([max]) => [...text].length <= max)?.[1] ?? min;
 
@@ -164,6 +232,7 @@ export function SpecialStory({
   residentCount,
   site,
   title,
+  locale = "ko",
 }: {
   /** 예전 리포트는 withCardStats(report)로 빈 칸을 채워서 넘긴다 */
   special: SpecialCharacter;
@@ -172,9 +241,12 @@ export function SpecialStory({
   site: string;
   /** 리포트 분석 본문의 칭호. 없으면 키워드+어떤 사람 조합 */
   title?: string | null;
+  locale?: Locale;
 }) {
+  const t = cardText[locale];
+  const ko = locale === "ko";
   const [top, bottom] = SPECIAL_BG;
-  const heading = title || specialTitle(special) || "우리 마을 이장님";
+  const heading = title || specialTitle(special, locale) || t.defaultTitle;
   const charW = 520;
   const agreed = special.agreedCount ?? 0;
   const shift = special.impression ?? null;
@@ -183,17 +255,32 @@ export function SpecialStory({
   const right = 950;
 
   const impressionBox = (x: number, label: string, pick: TopChoice | null, questionId: QuestionId) => {
-    const answer = pick ? choiceText(questionId, pick.choiceId, ownerName) : "—";
+    const answer = pick ? choiceText(questionId, pick.choiceId, ownerName, locale) : "—";
     const w = 360;
+    const inner = w - 56;
+    // 한국어는 예전 그대로 한 줄. 영어·일본어 선택지는 길어서, 한 줄에 안 들어가면 두 줄로 접는다
+    const oneLine = ko ? fit(answer, [[8, 38], [10, 32]], 28) : fitWidth(answer, inner, 38, 30);
+    const lines = ko || textWidth(answer, oneLine) <= inner ? [answer] : wrapTwo(answer, 26, inner);
+    const answerSize = lines.length === 1 ? oneLine : 26;
     return (
       <g>
         <rect x={x} y={1050} width={w} height={180} rx={32} fill="#fff" />
         <text x={x + 28} y={1098} fontSize={28} fontWeight={700} fill={MUTED}>
           {label}
         </text>
-        <text x={x + 28} y={1152} fontSize={fit(answer, [[8, 38], [10, 32]], 28)} fontWeight={900} fill={INK}>
-          {answer}
-        </text>
+        {lines.map((line, i) => (
+          <text
+            key={i}
+            x={x + 28}
+            y={lines.length === 1 ? 1152 : 1138 + i * 32}
+            fontSize={answerSize}
+            fontWeight={900}
+            fill={INK}
+            {...(ko ? {} : squeeze(line, answerSize, inner))}
+          >
+            {line}
+          </text>
+        ))}
         {pick && (
           <>
             <rect x={x + 28} y={1182} width={170} height={14} rx={7} fill={TRACK} />
@@ -206,7 +293,7 @@ export function SpecialStory({
               fill="#F5A04A"
             />
             <text x={x + w - 28} y={1196} textAnchor="end" fontSize={26} fill={MUTED}>
-              {pick.answered}명 중 {pick.count}명
+              {t.ratio(pick.answered, pick.count)}
             </text>
           </>
         )}
@@ -218,8 +305,22 @@ export function SpecialStory({
   const barW = 670;
   const warmth = abilities?.warmth ?? null;
 
+  // 머리말: 찰떡 배지가 있으면 그 앞까지
+  const header = t.yearHeader(CARD_YEAR, ownerName);
+  const headerMax = (agreed > 0 ? right - 170 : right) - left;
+  const headerSize = ko ? 36 : fitWidth(header, headerMax, 36, 26);
+  const headingSize = ko ? fit(heading, [[9, 80], [12, 64]], 54) : fitWidth(heading, right - left, 80, 48);
+  const agreedText = t.agreed(agreed);
+  const agreedW = ko ? 150 : Math.max(150, Math.ceil(textWidth(agreedText, 32)) + 44);
+  const friendsText = t.friendsBadge(residentCount);
+  const friendsW = ko ? 200 : Math.max(200, Math.ceil(textWidth(friendsText, 26)) + 40);
+  // 능력치 이름 칸: 영어·일본어 이름(Leadership, 不思議ちゃん度)은 길어서 막대를 오른쪽으로 민다
+  const labelW = ko ? 155 : 255;
+  const abilityBarX = left + labelW;
+  const abilityBarW = 845 - abilityBarX;
+
   return (
-    <Frame bg={top}>
+    <Frame bg={top} locale={locale}>
       <defs>
         <linearGradient id="story-bg" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={top} />
@@ -252,23 +353,31 @@ export function SpecialStory({
       <rect x={84} y={84} width={912} height={1752} rx={46} fill="#FFF8EC" />
 
       {/* 머리말: 연말 회고 + 칭호 + 찰떡 */}
-      <text x={left} y={175} fontSize={36} fontWeight={700} fill={MUTED}>
-        {CARD_YEAR} 한 해 동안 친구들이 본 {ownerName}
+      <text
+        x={left}
+        y={175}
+        fontSize={headerSize}
+        fontWeight={700}
+        fill={MUTED}
+        {...(ko ? {} : squeeze(header, headerSize, headerMax))}
+      >
+        {header}
       </text>
       {agreed > 0 && (
         <g textAnchor="middle">
-          <rect x={right - 150} y={130} width={150} height={62} rx={31} fill="#F08A24" />
-          <text x={right - 75} y={173} fontSize={32} fontWeight={800} fill="#fff">
-            찰떡 {agreed}
+          <rect x={right - agreedW} y={130} width={agreedW} height={62} rx={31} fill="#F08A24" />
+          <text x={right - agreedW / 2} y={173} fontSize={32} fontWeight={800} fill="#fff">
+            {agreedText}
           </text>
         </g>
       )}
       <text
         x={left}
         y={272}
-        fontSize={fit(heading, [[9, 80], [12, 64]], 54)}
+        fontSize={headingSize}
         fontWeight={900}
         fill={INK}
+        {...(ko ? {} : squeeze(heading, headingSize, right - left))}
       >
         {heading}
       </text>
@@ -278,22 +387,22 @@ export function SpecialStory({
       <g transform={`translate(${540 - charW / 2} 380)`}>
         <Character parts={special.parts} size={charW} crown />
       </g>
-      <rect x={right - 220} y={910} width={200} height={50} rx={25} fill="#fff" opacity={0.85} />
-      <text x={right - 120} y={944} textAnchor="middle" fontSize={26} fontWeight={700} fill={MUTED}>
-        친구 {residentCount}명
+      <rect x={right - 20 - friendsW} y={910} width={friendsW} height={50} rx={25} fill="#fff" opacity={0.85} />
+      <text x={right - 20 - friendsW / 2} y={944} textAnchor="middle" fontSize={26} fontWeight={700} fill={MUTED}>
+        {friendsText}
       </text>
 
       {/* 첫인상 → 지금 */}
       {shift && (
         <g>
           <text x={left} y={1030} fontSize={30} fontWeight={800} fill={ACCENT}>
-            첫인상 → 지금
+            {t.impressionTitle}
           </text>
-          {impressionBox(left, "처음엔", shift.before, ROLE.impression)}
+          {impressionBox(left, t.before, shift.before, ROLE.impression)}
           <text x={540} y={1158} textAnchor="middle" fontSize={56} fontWeight={900} fill="#F08A24">
             →
           </text>
-          {impressionBox(right - 360, "지금은", shift.after, ROLE.now)}
+          {impressionBox(right - 360, t.after, shift.after, ROLE.now)}
         </g>
       )}
 
@@ -301,10 +410,10 @@ export function SpecialStory({
       {warmth !== null && (
         <g>
           <text x={left} y={1300} fontSize={30} fontWeight={800} fill={ACCENT}>
-            성격 온도
+            {t.warmthTitle}
           </text>
           <text x={right} y={1300} textAnchor="end" fontSize={34} fontWeight={900} fill={INK}>
-            {warmth}° · {warmthLabel(warmth)}
+            {warmth}° · {warmthLabel(warmth, locale)}
           </text>
           <g transform={`translate(${left} 1322) scale(2.4)`}>
             <SnowGlyph />
@@ -328,18 +437,26 @@ export function SpecialStory({
       {abilities && abilities.top.length > 0 && (
         <g>
           <text x={left} y={1440} fontSize={30} fontWeight={800} fill={ACCENT}>
-            능력치
+            {t.abilitiesTitle}
           </text>
-          {abilityRows(abilities).map(({ label, value }, i) => {
+          {abilityRows(abilities, locale).map(({ label, value }, i) => {
             const y = 1480 + i * 62;
             if (value === null) return null;
+            const labelSize = ko ? 32 : fitWidth(label, labelW - 20, 32, 24);
             return (
               <g key={i}>
-                <text x={left} y={y + 22} fontSize={32} fontWeight={800} fill={INK}>
+                <text x={left} y={y + 22} fontSize={labelSize} fontWeight={800} fill={INK}>
                   {label}
                 </text>
-                <rect x={285} y={y} width={560} height={26} rx={13} fill={TRACK} />
-                <rect x={285} y={y} width={(560 * value) / 100} height={26} rx={13} fill="url(#story-bar)" />
+                <rect x={abilityBarX} y={y} width={abilityBarW} height={26} rx={13} fill={TRACK} />
+                <rect
+                  x={abilityBarX}
+                  y={y}
+                  width={(abilityBarW * value) / 100}
+                  height={26}
+                  rx={13}
+                  fill="url(#story-bar)"
+                />
                 <text x={right} y={y + 25} textAnchor="end" fontSize={40} fontWeight={900} fill={INK}>
                   {value}
                 </text>
@@ -349,7 +466,7 @@ export function SpecialStory({
         </g>
       )}
 
-      <Footer line1={`친구 ${residentCount}명이 만든 ${ownerName}`} site={site} y={1720} />
+      <Footer line1={t.madeBy(residentCount, ownerName)} site={site} y={1720} />
     </Frame>
   );
 }

@@ -2,6 +2,8 @@
  * 마을 주인의 관리용 토큰을 브라우저에 보관한다.
  * 관리용 비밀 링크는 /v/{마을id}/owner#k={토큰} 모양이다. 토큰을 # 뒤에 두면 서버 기록에 남지 않는다.
  */
+import { isLocale, type Locale } from "@/lib/i18n/locale";
+
 const key = (villageId: string) => `somun-village:owner:${villageId}`;
 
 /**
@@ -42,30 +44,37 @@ const LAST_CHECKOUT_MAX_AGE_MS = 60 * 60 * 1000;
 /**
  * 결제창으로 떠나기 전에 어느 마을을, 몇 번째 버전에서 결제하는지 남긴다 (그로블 결제 후 이동 페이지 /paid 가 읽는다).
  * fromVersion: 결제 전 리포트 버전. 이보다 올라가면 결제가 반영된 것이다
+ * locale: 결제한 화면 언어. /paid 는 마을 밖이라 이 언어로 안내한다
  */
-export function saveLastCheckout(villageId: string, fromVersion: number) {
+export function saveLastCheckout(villageId: string, fromVersion: number, locale: Locale) {
   try {
     window.localStorage.setItem(
       LAST_CHECKOUT_KEY,
-      JSON.stringify({ villageId, fromVersion, at: Date.now() }),
+      JSON.stringify({ villageId, fromVersion, locale, at: Date.now() }),
     );
   } catch {
     // 저장이 막힌 브라우저: /paid 에서 안내 문구를 보여 준다
   }
 }
 
-export function readLastCheckout(): { villageId: string; fromVersion: number } | null {
+export function readLastCheckout(): { villageId: string; fromVersion: number; locale: Locale | null } | null {
   try {
     const raw = window.localStorage.getItem(LAST_CHECKOUT_KEY);
     if (!raw) return null;
-    const { villageId, fromVersion, at } = JSON.parse(raw) as {
+    const { villageId, fromVersion, locale, at } = JSON.parse(raw) as {
       villageId?: unknown;
       fromVersion?: unknown;
+      locale?: unknown;
       at?: unknown;
     };
     if (typeof villageId !== "string" || typeof at !== "number") return null;
     if (Date.now() - at >= LAST_CHECKOUT_MAX_AGE_MS) return null;
-    return { villageId, fromVersion: typeof fromVersion === "number" ? fromVersion : 0 };
+    return {
+      villageId,
+      fromVersion: typeof fromVersion === "number" ? fromVersion : 0,
+      // 예전 기록에는 언어가 없다
+      locale: isLocale(locale) ? locale : null,
+    };
   } catch {
     return null;
   }

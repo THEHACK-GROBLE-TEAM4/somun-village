@@ -21,8 +21,15 @@ import {
   ITEM_BY_ANSWER,
   MOUTH_BY_ANSWER,
 } from "@/lib/character/parts";
+import type { Locale } from "@/lib/i18n/locale";
 import type { Parts } from "@/lib/types";
 import { styles } from "./styles";
+
+/**
+ * title 이 없을 때 읽어 주는 이름. 이 컴포넌트는 서버 컴포넌트(첫 화면)에서도 쓰여서
+ * useLocale() 대신 locale 을 props 로 받는다 (안 주면 한국어)
+ */
+const DEFAULT_LABEL: Record<Locale, string> = { ko: "캐릭터", en: "Character", ja: "キャラクター" };
 
 /** PNG 한 장의 크기 (300 x 360) */
 const PNG = { width: 300, height: 360 } as const;
@@ -80,6 +87,8 @@ export type CharacterProps = {
   bounce?: number | boolean;
   className?: string;
   title?: string;
+  /** title 이 없을 때 기본 이름의 언어 */
+  locale?: Locale;
 };
 
 export function Character({
@@ -91,6 +100,7 @@ export function Character({
   bounce,
   className,
   title,
+  locale = "ko",
 }: CharacterProps) {
   const { width, height } = CHARACTER_VIEWBOX;
   const layers = characterLayers(parts);
@@ -109,7 +119,7 @@ export function Character({
         className ?? "",
       ].join(" ")}
       role="img"
-      aria-label={title ?? "캐릭터"}
+      aria-label={title ?? DEFAULT_LABEL[locale]}
     >
       {layers.map((src) => (
         // 파츠가 바뀌면 key가 바뀌어 pop 연출이 다시 돈다

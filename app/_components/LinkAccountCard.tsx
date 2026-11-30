@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { linkVillage } from "@/lib/data";
 import { useAuthUser } from "@/lib/firebase-client";
+import { useLocale } from "@/lib/i18n/context";
+import { authText } from "@/lib/i18n/messages/auth";
+import { keepWords } from "@/lib/i18n/messages/common";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { Button, Card } from "./ui";
 
@@ -17,6 +20,8 @@ export function LinkAccountCard({
   onLinked: () => void;
 }) {
   const auth = useAuthUser();
+  const locale = useLocale();
+  const t = authText[locale];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,16 +42,14 @@ export function LinkAccountCard({
 
   return (
     <Card>
-      <h2 className="font-semibold">내 계정에 연결</h2>
-      <p className="mt-1 mb-3 text-sm text-[#7A6250] break-keep">
-        구글 계정에 연결하면 다음부터 관리 링크 없이 첫 화면에서 로그인만 하면 들어올 수 있어요.
-      </p>
+      <h2 className="font-semibold">{t.linkTitle}</h2>
+      <p className={`mt-1 mb-3 text-sm text-[#7A6250] ${keepWords(locale)}`}>{t.linkBody}</p>
       {auth.status === "in" ? (
         <Button onClick={link} disabled={busy}>
-          {busy ? "연결하는 중…" : "이 마을을 내 계정에 연결"}
+          {busy ? t.linking : t.linkThis}
         </Button>
       ) : (
-        <GoogleLoginButton label="구글로 로그인하고 연결" onSignedIn={link} />
+        <GoogleLoginButton label={t.loginAndLink} onSignedIn={link} />
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600">

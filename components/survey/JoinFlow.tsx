@@ -9,38 +9,26 @@ import { NotifyOwnerCard } from "@/app/_components/NotifyOwnerCard";
 import { Character } from "@/components/character/Character";
 import { answersToParts, partForQuestion } from "@/lib/character/parts";
 import { addResident, generateCharacterText, getVillage } from "@/lib/data";
-import { useLocale } from "@/lib/i18n/context";
-import { josa } from "@/lib/survey/josa";
-import { isComplete, QUESTIONS, renderText, SECTION_LABELS } from "@/lib/survey/questions";
+import { useLocale, useMessages } from "@/lib/i18n/context";
+import { type Locale, toLocale } from "@/lib/i18n/locale";
+import { keepWords } from "@/lib/i18n/messages/common";
+import { joinText, NAME_MAX, NICKNAME_MAX } from "@/lib/i18n/messages/survey";
+import { isComplete, questionsFor, renderText, sectionLabel } from "@/lib/survey/questions";
 import type { Answers, CharacterText, Parts, Village } from "@/lib/types";
 import "./survey.css";
 import { emptyProgress, type JoinProgress, loadProgress, saveProgress } from "./progress";
 
 type Stage = "loading" | "missing" | "intro" | "survey" | "reveal" | "done";
 
-const PART_LABELS: Record<keyof Parts, string> = {
-  body: "몸",
-  eyes: "눈",
-  mouth: "입",
-  item: "손에 든 물건",
-  acc: "머리 소품",
-  icon: "아이콘",
-};
-
-/** LLM 함수가 없거나 실패할 때 쓰는 기본 문구 */
-const FALLBACK_TEXT: CharacterText = {
-  nameCandidates: ["몽글이", "반짝이", "두둥이"],
-  intro: "같이 있으면 편한 친구",
-  lines: ["안녕!", "오늘 뭐 해?", "가자!"],
-};
-
-const NAME_MAX = 8;
-const NICKNAME_MAX = 10;
+/** 문항 수 (id·순서는 언어와 상관없이 같다) */
+const QUESTION_COUNT = questionsFor("ko").length;
 
 export function JoinFlow({ villageId }: { villageId: string }) {
   const [stage, setStage] = useState<Stage>("loading");
   const [village, setVillage] = useState<Village | null>(null);
   const [progress, setProgress] = useState<JoinProgress>(emptyProgress);
+  const locale = useLocale();
+  const t = useMessages(joinText);
 
   // 처음 한 번: 마을과 저장된 진행 상태를 불러온다
   useEffect(() => {
@@ -72,27 +60,28 @@ export function JoinFlow({ villageId }: { villageId: string }) {
   const owner = village.ownerName;
 
   if (stage === "intro") {
+    const [title1, title2] = t.introTitle(owner);
+    const [desc1, desc2] = t.introDesc(owner);
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-        <Character parts={answersToParts({})} size={160} />
+        <Character parts={answersToParts({})} size={160} locale={locale} />
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-[#C96A12]">{owner}네 마을 주민 모집 중</p>
+          <p className="text-sm text-[#C96A12]">{t.recruiting(owner)}</p>
           <h1 className="text-2xl leading-snug font-bold">
-            {owner}
-            {josa(owner, "은", "는")}
+            {title1}
             <br />
-            어떤 사람 같아요?
+            {title2}
           </h1>
           <p className="text-sm opacity-70">
-            질문 20개에 답하면 그 답대로 캐릭터가 만들어져서
+            {desc1}
             <br />
-            {owner}네 마을에 살게 돼요. 2~3분 걸려요.
+            {desc2}
           </p>
         </div>
         <button className="btn-primary w-full" onClick={() => setStage("survey")}>
-          시작하기
+          {t.start}
         </button>
-        <p className="text-xs opacity-50">누가 뭐라고 답했는지는 {owner}만 볼 수 있어요.</p>
+        <p className="text-xs opacity-50">{t.privacy(owner)}</p>
       </main>
     );
   }
@@ -112,10 +101,11 @@ export function JoinFlow({ villageId }: { villageId: string }) {
     return (
       <Reveal
         villageId={villageId}
+        villageLocale={toLocale(village.locale)}
         owner={owner}
         answers={progress.answers as Answers}
         onBack={() => {
-          update({ ...progress, index: QUESTIONS.length - 1 });
+          update({ ...progress, index: QUESTION_COUNT - 1 });
           setStage("survey");
         }}
         onJoined={(residentId) => {
@@ -137,12 +127,13 @@ export function JoinFlow({ villageId }: { villageId: string }) {
 }
 
 function Missing() {
+  const t = useMessages(joinText);
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-lg font-bold">없는 마을이에요</p>
-      <p className="text-sm opacity-70">링크를 한 번 더 확인해 주세요.</p>
+      <p className="text-lg font-bold">{t.missingTitle}</p>
+      <p className="text-sm opacity-70">{t.missingDesc}</p>
       <Link href="/" className="btn-secondary">
-        내 마을 만들기
+        {t.makeMyVillage}
       </Link>
     </main>
   );
@@ -161,6 +152,9 @@ function Survey({
   onChange: (p: JoinProgress) => void;
   onFinish: () => void;
 }) {
+  const locale = useLocale();
+  const t = useMessages(joinText);
+  const QUESTIONS = questionsFor(locale);
   const { answers } = progress;
   const index = Math.min(progress.index, QUESTIONS.length - 1);
   const q = QUESTIONS[index];
@@ -188,7 +182,7 @@ function Survey({
     const part = partForQuestion(q.id);
     if (part && answers[q.id] !== value) {
       clearTimeout(toastTimer.current);
-      setToast(`${PART_LABELS[part]}${answers[q.id] ? " 바뀜" : " 생김"}!`);
+      setToast(t.partToast(t.partLabels[part], !!answers[q.id]));
       toastTimer.current = setTimeout(() => setToast(null), 1400);
     }
     if (q.kind === "text") return go(index + 1, nextAnswers);
@@ -208,7 +202,7 @@ function Survey({
         <div className="flex w-full items-center gap-3">
           <button
             className="-ml-2 px-2 py-1 text-xl disabled:opacity-20"
-            aria-label="이전 문항"
+            aria-label={t.prevQuestion}
             disabled={index === 0}
             onClick={() => onChange({ ...progress, index: index - 1 })}
           >
@@ -225,7 +219,7 @@ function Survey({
           </span>
         </div>
         <div className="relative">
-          <Character parts={parts} size={140} animateParts />
+          <Character parts={parts} size={140} animateParts locale={locale} />
           {toast && (
             <span className="absolute top-1/2 left-full ml-1 animate-[toast_1.4s_ease-out] rounded-full bg-[#F08A24] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white">
               {toast}
@@ -238,9 +232,9 @@ function Survey({
       <section key={q.id} className="flex flex-1 flex-col gap-4 px-5 pt-2 pb-8 animate-[card-in_240ms_ease-out]">
         <div className="flex flex-col gap-1">
           <span className="text-xs font-semibold text-[#C96A12]">
-            Q{index + 1} · {SECTION_LABELS[q.section]}
+            Q{index + 1} · {sectionLabel(q.section, locale)}
           </span>
-          <h2 className="text-xl leading-snug font-bold break-keep">{renderText(q.template, owner)}</h2>
+          <h2 className={`text-xl leading-snug font-bold ${keepWords(locale)}`}>{renderText(q.template, owner)}</h2>
         </div>
 
         {q.kind === "choice" ? (
@@ -290,9 +284,10 @@ function TextAnswer({
   isLast: boolean;
   onSubmit: (v: string) => void;
 }) {
+  const t = useMessages(joinText);
   const [value, setValue] = useState(initial);
   const length = [...value].length;
-  const label = isLast ? "캐릭터 완성하기" : value.trim() ? "다음" : "건너뛰기";
+  const label = isLast ? t.finish : value.trim() ? t.next : t.skip;
   return (
     <form
       className="flex flex-col gap-3"
@@ -314,7 +309,7 @@ function TextAnswer({
           {length}/{maxLength}
         </span>
       </div>
-      <p className="text-xs opacity-50">욕이나 너무 심한 말은 저장되지 않아요. 안 써도 괜찮아요.</p>
+      <p className="text-xs opacity-50">{t.textHint}</p>
       <button type="submit" className="btn-primary">
         {label}
       </button>
@@ -326,6 +321,7 @@ function TextAnswer({
 
 function Reveal({
   villageId,
+  villageLocale,
   owner,
   answers,
   onBack,
@@ -336,6 +332,8 @@ function Reveal({
   answers: Answers;
   onBack: () => void;
   onJoined: (residentId: string) => void;
+  /** 글자 수 제한은 서버처럼 마을 언어 기준 (방문자가 언어를 바꿔 봐도 서버에서 막히지 않게) */
+  villageLocale: Locale;
 }) {
   const parts = answersToParts(answers);
   const [text, setText] = useState<CharacterText | null>(null);
@@ -345,22 +343,24 @@ function Reveal({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locale = useLocale();
+  const t = useMessages(joinText);
+  const fallback = t.fallbackText;
 
   // 이름 후보·소개·대사 (실패하면 기본 문구)
   useEffect(() => {
     let alive = true;
     generateCharacterText(answers, locale)
-      .catch(() => FALLBACK_TEXT)
-      .then((t) => {
+      .catch(() => fallback)
+      .then((made) => {
         if (!alive) return;
-        const safe = t?.nameCandidates?.length ? t : FALLBACK_TEXT;
+        const safe = made?.nameCandidates?.length ? made : fallback;
         setText(safe);
         setName((n) => n || safe.nameCandidates[0]);
       });
     return () => {
       alive = false;
     };
-  }, [answers, locale]);
+  }, [answers, locale, fallback]);
 
   const trimmedName = name.trim();
   const canSend = !!text && trimmedName.length > 0 && (anonymous || nickname.trim().length > 0) && !sending;
@@ -380,7 +380,7 @@ function Reveal({
       });
       onJoined(resident.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "보내지 못했어요. 한 번 더 눌러 주세요.");
+      setError(e instanceof Error ? e.message : t.sendError);
       setSending(false);
     }
   };
@@ -388,12 +388,12 @@ function Reveal({
   return (
     <main className="flex flex-1 flex-col items-center gap-5 px-5 pt-6 pb-10">
       <div className="flex flex-col items-center gap-1 text-center">
-        <p className="text-sm font-semibold text-[#C96A12]">내가 본 {owner}</p>
-        <h1 className="text-xl font-bold">완성! 이렇게 생겼어요</h1>
+        <p className="text-sm font-semibold text-[#C96A12]">{t.revealEyebrow(owner)}</p>
+        <h1 className="text-xl font-bold">{t.revealTitle}</h1>
       </div>
 
       {/* 마지막 답을 내면 통통 튀면서 완성을 알린다 */}
-      <Character parts={parts} size={210} bounce />
+      <Character parts={parts} size={210} bounce locale={locale} />
 
       {text && (
         <p className="rounded-2xl bg-white px-4 py-2 text-center text-sm">“{text.intro}”</p>
@@ -401,8 +401,8 @@ function Reveal({
 
       <section className="flex w-full flex-col gap-2">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-sm font-bold">캐릭터 이름 지어 주기</h2>
-          <p className="text-xs opacity-60">내 이름 말고, 방금 그린 {owner} 캐릭터에 붙일 이름이에요.</p>
+          <h2 className="text-sm font-bold">{t.nameTitle}</h2>
+          <p className="text-xs opacity-60">{t.nameDesc(owner)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {(text?.nameCandidates ?? []).map((c) => (
@@ -419,18 +419,18 @@ function Reveal({
         </div>
         <input
           value={name}
-          onChange={(e) => setName([...e.target.value].slice(0, NAME_MAX).join(""))}
-          placeholder="직접 써도 돼요"
+          onChange={(e) => setName([...e.target.value].slice(0, NAME_MAX[villageLocale]).join(""))}
+          placeholder={t.namePlaceholder}
           className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-[#F08A24]"
         />
       </section>
 
       <section className="flex w-full flex-col gap-2">
-        <h2 className="text-sm font-bold">보낸 사람</h2>
+        <h2 className="text-sm font-bold">{t.senderTitle}</h2>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { value: true, label: "익명" },
-            { value: false, label: "닉네임 공개" },
+            { value: true, label: t.anonymous },
+            { value: false, label: t.showNickname },
           ].map((o) => (
             <button
               key={o.label}
@@ -447,13 +447,13 @@ function Reveal({
           <input
             autoFocus
             value={nickname}
-            onChange={(e) => setNickname([...e.target.value].slice(0, NICKNAME_MAX).join(""))}
-            placeholder={`${owner}${josa(owner, "이", "가")} 알아볼 닉네임`}
+            onChange={(e) => setNickname([...e.target.value].slice(0, NICKNAME_MAX[villageLocale]).join(""))}
+            placeholder={t.nicknamePlaceholder(owner)}
             className="rounded-2xl border-2 border-black/5 bg-white px-4 py-3 text-[15px] outline-none focus:border-[#F08A24]"
           />
         )}
         <p className="text-xs opacity-50">
-          {anonymous ? "누가 그렸는지 안 보여요." : "캐릭터 프로필에 'from. 닉네임'으로 나와요."}
+          {anonymous ? t.anonymousHint : t.nicknameHint}
         </p>
       </section>
 
@@ -461,10 +461,10 @@ function Reveal({
 
       <div className="flex w-full flex-col gap-2">
         <button className="btn-primary" disabled={!canSend} onClick={send}>
-          {sending ? "보내는 중…" : `${owner}네 마을로 보내기`}
+          {sending ? t.sending : t.send(owner)}
         </button>
         <button className="py-2 text-sm opacity-60" onClick={onBack}>
-          답 고치기
+          {t.editAnswers}
         </button>
       </div>
     </main>
@@ -484,32 +484,32 @@ function Done({
   residentId: string | null;
   parts: Parts;
 }) {
+  const locale = useLocale();
+  const t = useMessages(joinText);
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
       <div className="animate-[bounce-in_600ms_ease-out]">
-        <Character parts={parts} size={160} />
+        <Character parts={parts} size={160} locale={locale} />
       </div>
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-bold">보냈어요</h1>
-        <p className="text-sm opacity-70">
-          내 캐릭터가 {owner}네 마을에 들어갔어요.
-        </p>
+        <h1 className="text-xl font-bold">{t.doneTitle}</h1>
+        <p className="text-sm opacity-70">{t.doneDesc(owner)}</p>
       </div>
       <div className="flex w-full flex-col gap-2">
         <Link
           href={residentId ? `/v/${villageId}?welcome=${residentId}` : `/v/${villageId}`}
           className="btn-secondary"
         >
-          마을 보러 가기
+          {t.goVillage}
         </Link>
       </div>
       {/* 주인에게 입주 알리기: 리포트 조건을 채운 순간 주인을 다시 불러온다 */}
       <NotifyOwnerCard villageId={villageId} owner={owner} />
       <div className="mt-4 flex w-full flex-col gap-2 rounded-3xl bg-white p-5">
-        <p className="text-sm font-bold">내 마을도 만들어 볼래요?</p>
-        <p className="text-xs opacity-60">링크를 보내면 친구들이 내 캐릭터를 만들어 줘요.</p>
+        <p className="text-sm font-bold">{t.ctaTitle}</p>
+        <p className="text-xs opacity-60">{t.ctaDesc}</p>
         <Link href="/" className="btn-primary">
-          나도 마을 만들기
+          {t.ctaButton}
         </Link>
       </div>
     </main>

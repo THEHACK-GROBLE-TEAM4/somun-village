@@ -1,8 +1,10 @@
 // 랜딩 본문 (담당: A) — 서비스 소개, 마을 생성. 경로별 언어: app/page.tsx(ko), app/en, app/ja
 import { Character } from "@/components/character/Character";
-import { MIN_RESIDENTS_FOR_REPORT, PRICE_BASIC_REPORT } from "@/lib/constants";
 import type { Parts } from "@/lib/types";
+import { formatPrice } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locale";
+import { keepWords } from "@/lib/i18n/messages/common";
+import { landingText } from "@/lib/i18n/messages/landing";
 import { HomeStart } from "./HomeStart";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import "../landing.css";
@@ -17,32 +19,19 @@ const HERO: { parts: Parts; x: number; y: number; size: number; delay: number }[
 
 const STEP_CHARACTER: Parts = { body: "trex", eyes: "smart", mouth: "smile", item: "dumbbell", acc: "none", icon: "none" };
 
-const STEPS: { title: string; body: string; art: React.ReactNode }[] = [
-  {
-    title: "내 마을 만들기",
-    body: "구글로 로그인하고 닉네임만 넣으면 끝. 계정 하나에 마을 하나예요.",
-    // eslint-disable-next-line @next/next/no-img-element
-    art: <img src="/village/house_2.png" alt="" className="w-[88%]" />,
-  },
-  {
-    title: "친구에게 링크 보내기",
-    body: "친구가 20개 질문에 답하면, 친구 눈에 비친 내가 캐릭터로 그려져요.",
-    art: <Character parts={{ ...STEP_CHARACTER, body: "dog", item: "mic" }} size={86} silhouette className="max-w-none translate-y-[10%]" />,
-  },
-  {
-    title: "캐릭터가 입주",
-    body: "친구가 그린 내 캐릭터가 마을에 이사 와서 산책하고 말을 걸어요.",
-    art: <Character parts={STEP_CHARACTER} size={86} className="max-w-none translate-y-[10%]" />,
-  },
-  {
-    title: `${MIN_RESIDENTS_FOR_REPORT}명이 모이면 이장님 등장`,
-    body: "친구들 답을 모아 만든 특별 캐릭터와 ‘친구들이 본 진짜 나’ 리포트를 열 수 있어요.",
-    // eslint-disable-next-line @next/next/no-img-element
-    art: <img src="/village/mayor_done.png" alt="" className="w-[96%]" />,
-  },
+/** 진행 단계 그림. 제목·설명은 landingText.steps (같은 순서) */
+const STEP_ART: React.ReactNode[] = [
+  // eslint-disable-next-line @next/next/no-img-element
+  <img key="house" src="/village/house_2.png" alt="" className="w-[88%]" />,
+  <Character key="dog" parts={{ ...STEP_CHARACTER, body: "dog", item: "mic" }} size={86} silhouette className="max-w-none translate-y-[10%]" />,
+  <Character key="trex" parts={STEP_CHARACTER} size={86} className="max-w-none translate-y-[10%]" />,
+  // eslint-disable-next-line @next/next/no-img-element
+  <img key="mayor" src="/village/mayor_done.png" alt="" className="w-[96%]" />,
 ];
 
 export function Landing({ locale }: { locale: Locale }) {
+  const t = landingText[locale];
+  const keep = keepWords(locale);
   return (
     <main className="flex flex-1 flex-col">
       <div className="flex justify-end px-4 pt-3">
@@ -52,17 +41,17 @@ export function Landing({ locale }: { locale: Locale }) {
       <section className="lp-hero relative overflow-hidden">
         <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center">
           <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-[#C96A12] shadow-[0_1px_0_rgba(90,62,43,0.08)]">
-            🏡 주민 모집 중
+            {t.badge}
           </span>
           <h1 className="mt-3 text-[34px] leading-[1.15] font-black tracking-tight text-[#4A3222]">
-            친구가 그린
+            {t.heroTitle[0]}
             <br />
-            나의 마을
+            {t.heroTitle[1]}
           </h1>
-          <p className="mt-3 text-[15px] text-[#7A5A3E] break-keep">
-            친구들 눈에 나는 어떤 캐릭터일까?
+          <p className={`mt-3 text-[15px] text-[#7A5A3E] ${keep}`}>
+            {t.heroSub[0]}
             <br />
-            링크 하나로 친구들이 내 마을을 채워 줘요.
+            {t.heroSub[1]}
           </p>
         </div>
 
@@ -81,7 +70,7 @@ export function Landing({ locale }: { locale: Locale }) {
             </div>
           ))}
           <span className="lp-bubble" style={{ left: "38%", top: "47%" }}>
-            우리 마을 놀러 와!
+            {t.bubble}
           </span>
         </div>
       </section>
@@ -95,26 +84,26 @@ export function Landing({ locale }: { locale: Locale }) {
 
       {/* 이렇게 진행돼요 */}
       <section className="px-5 pt-10">
-        <h2 className="text-lg font-extrabold text-[#4A3222]">이렇게 진행돼요</h2>
+        <h2 className="text-lg font-extrabold text-[#4A3222]">{t.stepsTitle}</h2>
         <ol className="lp-steps mt-4 flex flex-col gap-3">
-          {STEPS.map((s, i) => (
+          {t.steps.map((s, i) => (
             <li key={s.title} className="relative flex items-center gap-4 rounded-3xl bg-white p-3 pr-4">
               <div className="relative flex size-[72px] shrink-0 items-end justify-center overflow-hidden rounded-2xl bg-[#EEF6E4]">
-                {s.art}
+                {STEP_ART[i]}
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold text-[#E07B12]">STEP {i + 1}</p>
                 <p className="font-extrabold text-[#4A3222]">{s.title}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-[#8A7360] break-keep">{s.body}</p>
+                <p className={`mt-0.5 text-[13px] leading-snug text-[#8A7360] ${keep}`}>{s.body}</p>
               </div>
             </li>
           ))}
         </ol>
       </section>
 
-      <footer className="flex flex-col items-center gap-1 px-6 pt-8 pb-12 text-center text-xs text-[#A08C79] break-keep">
-        <p>친구 설문과 마을은 무료 · 리포트와 특별 캐릭터는 {PRICE_BASIC_REPORT.toLocaleString()}원</p>
-        <p>친구들의 답은 마을 주인만 볼 수 있어요.</p>
+      <footer className={`flex flex-col items-center gap-1 px-6 pt-8 pb-12 text-center text-xs text-[#A08C79] ${keep}`}>
+        <p>{t.footerPrice(formatPrice(locale))}</p>
+        <p>{t.footerPrivacy}</p>
       </footer>
     </main>
   );

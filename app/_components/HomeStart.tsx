@@ -4,13 +4,14 @@ import { LinkButton } from "./ui";
 import { useEffect, useState } from "react";
 import { myVillages } from "@/lib/data";
 import { signOutGoogle, useAuthUser } from "@/lib/firebase-client";
+import { useLocale } from "@/lib/i18n/context";
+import { commonText, keepWords } from "@/lib/i18n/messages/common";
+import { homeStartText } from "@/lib/i18n/messages/landing";
 import type { Village } from "@/lib/types";
 import { CreateVillageForm } from "./CreateVillageForm";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 
 type Mine = { status: "loading" } | { status: "ready"; villages: Village[] } | { status: "error" };
-
-const PRIVACY = "로그인하면 구글 계정의 고유 번호만 저장해서 마을을 연결하는 데 써요.";
 
 /**
  * 홈의 시작 칸. 마을은 구글 로그인한 주인만, 계정당 하나 만든다.
@@ -21,6 +22,10 @@ const PRIVACY = "로그인하면 구글 계정의 고유 번호만 저장해서 
  */
 export function HomeStart() {
   const auth = useAuthUser();
+  const locale = useLocale();
+  const t = homeStartText[locale];
+  const c = commonText[locale];
+  const keep = keepWords(locale);
   const [mine, setMine] = useState<Mine>({ status: "loading" });
 
   useEffect(() => {
@@ -45,13 +50,11 @@ export function HomeStart() {
     return (
       <section className="flex flex-col gap-4">
         <div className="text-center">
-          <p className="text-lg font-extrabold text-[#4A3222]">내 마을 만들기</p>
-          <p className="mt-1 text-sm text-[#8A7360] break-keep">
-            로그인해 두면 링크 없이도 언제든 내 마을로 돌아올 수 있어요.
-          </p>
+          <p className="text-lg font-extrabold text-[#4A3222]">{t.startTitle}</p>
+          <p className={`mt-1 text-sm text-[#8A7360] ${keep}`}>{t.startBody}</p>
         </div>
-        <GoogleLoginButton label="구글로 시작하기" />
-        <p className="text-center text-[11px] leading-snug text-[#B8A593] break-keep">{PRIVACY}</p>
+        <GoogleLoginButton label={t.startWithGoogle} />
+        <p className={`text-center text-[11px] leading-snug text-[#B8A593] ${keep}`}>{t.privacy}</p>
       </section>
     );
   }
@@ -64,7 +67,7 @@ export function HomeStart() {
         void signOutGoogle();
       }}
     >
-      로그아웃
+      {t.logout}
     </button>
   );
 
@@ -73,16 +76,17 @@ export function HomeStart() {
     return (
       <section className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold text-[#C96A12]">{auth.name ? `${auth.name}님의 마을` : "내 마을"}</p>
-            <p className="text-lg font-extrabold text-[#4A3222]">{village.ownerName}네 마을</p>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[#C96A12]">{auth.name ? t.namedVillage(auth.name) : t.myVillage}</p>
+            <p className="text-lg font-extrabold text-[#4A3222]">{c.villageOf(village.ownerName)}</p>
             <p className="text-sm text-[#8A7360]">
-              주민 {village.residentCount}명{village.reportVersion > 0 ? " · 리포트 열림" : ""}
+              {t.residentCount(village.residentCount)}
+              {village.reportVersion > 0 ? t.reportOpened : ""}
             </p>
           </div>
           {logout}
         </div>
-        <LinkButton href={`/v/${village.id}/owner`}>내 마을로 가기</LinkButton>
+        <LinkButton href={`/v/${village.id}/owner`}>{c.goToMyVillage}</LinkButton>
       </section>
     );
   }
@@ -90,13 +94,11 @@ export function HomeStart() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-[#8A7360]">
-          {auth.name ? `${auth.name}님, ` : ""}아직 만든 마을이 없어요.
-        </p>
+        <p className="text-sm text-[#8A7360]">{t.noVillageYet(auth.name)}</p>
         {logout}
       </div>
       {mine.status === "error" && (
-        <p className="text-sm text-[#8A7360]">마을 목록을 불러오지 못했어요. 만들어 보면 확인돼요.</p>
+        <p className="text-sm text-[#8A7360]">{t.listError}</p>
       )}
       <CreateVillageForm />
     </section>

@@ -1,21 +1,29 @@
 /**
  * 링크 미리보기(카카오톡·인스타 등) 이미지 공용 부품.
  *
- * - 미리보기 이미지 렌더러에는 한글 글꼴이 없어서, 구글 폰트에서 이미지에 쓰는 글자만 받아 온다.
+ * - 미리보기 이미지 렌더러에는 한글·일본어 글꼴이 없어서, 구글 폰트에서 이미지에 쓰는 글자만 받아 온다.
+ *   한국어·영어는 Jua, 일본어는 Jua 에 가나·한자가 없어서 M PLUS Rounded 1c.
  *   받아 오지 못하면 글꼴 없이 그린다 (이미지 자체는 나간다).
  * - 마을 그림은 렌더러가 확실히 그리는 SVG(data URI)로 만든다.
  */
 import { ImageResponse } from "next/og";
+import type { Locale } from "@/lib/i18n/locale";
+import { ogText } from "@/lib/i18n/messages/meta";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
 
-const FONT_FAMILY = "Jua";
+/** 언어별 글꼴: [이미지 안 이름, 구글 폰트 family 값] */
+const FONTS: Record<Locale, [name: string, query: string]> = {
+  ko: ["Jua", "Jua"],
+  en: ["Jua", "Jua"],
+  ja: ["M PLUS Rounded 1c", "M+PLUS+Rounded+1c:wght@700"],
+};
 
-async function loadFont(text: string): Promise<ArrayBuffer | null> {
+async function loadFont(query: string, text: string): Promise<ArrayBuffer | null> {
   try {
     const css = await fetch(
-      `https://fonts.googleapis.com/css2?family=${FONT_FAMILY}&text=${encodeURIComponent(text)}`,
+      `https://fonts.googleapis.com/css2?family=${query}&text=${encodeURIComponent(text)}`,
     ).then((res) => res.text());
     const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype|woff)'\)/)?.[1];
     if (!url) return null;
@@ -71,8 +79,12 @@ export const BRAND_EN = "FRIENDVILL";
 export const TAGLINE = "친구가 그린 나의 마을";
 
 /** 미리보기 이미지: 왼쪽 위 서비스 이름, 가운데 위 글, 아래쪽 마을 */
-export async function villageOgImage(title: string, subtitle: string, houses: number) {
-  const font = await loadFont(title + subtitle + BRAND + BRAND_EN);
+export async function villageOgImage(title: string, subtitle: string, houses: number, locale: Locale = "ko") {
+  const [FONT_FAMILY, query] = FONTS[locale];
+  // 영어·일본어는 영문 이름만 (같은 이름을 두 번 쓰지 않는다)
+  const brand = ogText[locale].brand;
+  const brandEn = locale === "ko" ? BRAND_EN : "";
+  const font = await loadFont(query, title + subtitle + brand + brandEn);
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative" }}>
@@ -90,8 +102,8 @@ export async function villageOgImage(title: string, subtitle: string, houses: nu
             color: "#15803D",
           }}
         >
-          <div style={{ fontSize: 34, display: "flex" }}>{BRAND}</div>
-          <div style={{ fontSize: 22, letterSpacing: 3, display: "flex" }}>{BRAND_EN}</div>
+          <div style={{ fontSize: 34, display: "flex" }}>{brand}</div>
+          {brandEn && <div style={{ fontSize: 22, letterSpacing: 3, display: "flex" }}>{brandEn}</div>}
         </div>
         <div
           style={{
@@ -105,7 +117,7 @@ export async function villageOgImage(title: string, subtitle: string, houses: nu
             fontFamily: font ? FONT_FAMILY : undefined,
           }}
         >
-          <div style={{ fontSize: 76, color: "#1F3A2B", display: "flex" }}>{title}</div>
+          <div style={{ fontSize: locale === "ko" ? 76 : 64, color: "#1F3A2B", display: "flex" }}>{title}</div>
           <div
             style={{
               marginTop: 18,
@@ -124,7 +136,9 @@ export async function villageOgImage(title: string, subtitle: string, houses: nu
     ),
     {
       ...OG_SIZE,
-      fonts: font ? [{ name: FONT_FAMILY, data: font, style: "normal", weight: 400 }] : undefined,
+      fonts: font
+        ? [{ name: FONT_FAMILY, data: font, style: "normal", weight: locale === "ja" ? 700 : 400 }]
+        : undefined,
     },
   );
 }

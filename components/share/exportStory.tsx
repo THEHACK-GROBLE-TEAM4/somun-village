@@ -2,16 +2,28 @@
 /**
  * 9:16 스토리 이미지 저장 (담당: B).
  * 캐릭터와 마을이 모두 SVG라서, 스토리용 SVG를 그려 → 캔버스에 옮겨 → PNG로 만든다. 추가 라이브러리 없음.
- * 만든 이미지는 전체 화면 미리보기로 띄운다 (길게 눌러 저장, 공유하기 또는 파일로 받기). StoryButtons.tsx 참고
+ * 만든 이미지는 인스타 스토리 공유 창으로 바로 넘기거나, 전체 화면 미리보기로 띄운다. StoryButtons.tsx 참고
  */
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import type { Locale } from "@/lib/i18n/locale";
 
 export const STORY = { width: 1080, height: 1920 } as const;
 
-/** 스토리 이미지 안 글꼴 (이미지로 그릴 때는 기기에 있는 한글 글꼴을 쓴다) */
-export const STORY_FONT =
-  '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Pretendard", sans-serif';
+const KO_FONTS = '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Pretendard"';
+/** 아이폰·맥 / 안드로이드 / 윈도 순 */
+const JA_FONTS = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo"';
+
+/**
+ * 스토리 이미지 안 글꼴. 이미지(SVG → 그림)로 그릴 때는 웹 글꼴을 못 불러와서 기기에 있는 글꼴을 쓴다.
+ * 한글 글꼴만 적으면 일본어 가나가 □로 나오는 기기가 있어서 일본어 글꼴도 뒤에 붙인다.
+ * 일본어 화면은 한자가 한국식 모양으로 나오지 않게 일본어 글꼴을 앞에 둔다.
+ */
+export const STORY_FONT = `${KO_FONTS}, ${JA_FONTS}, sans-serif`;
+
+export function storyFont(locale: Locale = "ko"): string {
+  return locale === "ja" ? `${JA_FONTS}, ${KO_FONTS}, sans-serif` : STORY_FONT;
+}
 
 const dataUrlCache = new Map<string, Promise<string>>();
 
@@ -99,18 +111,53 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
 /** 이 브라우저가 이미지 파일 공유(Web Share API)를 할 수 있는지 */
 export function canShareImage(blob: Blob, filename: string): boolean {
   if (typeof navigator === "undefined" || !navigator.canShare) return false;
-  return navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] });
+  try {
+    return navigator.canShare({ files: [new File([blob], filename, { type: "image/png" })] });
+  } catch {
+    return false;
+  }
 }
 
 /** 공유 창 (인스타 스토리 등). 사용자가 닫으면 false */
 export async function shareImage(blob: Blob, filename: string): Promise<boolean> {
+  return (await shareImageResult(blob, filename)) === "shared";
+}
+
+/**
+ * 공유 창 결과
+ *  - shared: 공유함 (앱을 골랐음)
+ *  - cancelled: 사용자가 공유 창을 닫음
+ *  - blocked: 누른 지 오래돼서(이미지 만드는 사이 사용자 동작이 만료) 브라우저가 막음 → 한 번 더 누르게 한다
+ *  - failed: 그 밖의 실패
+ */
+export type ShareResult = "shared" | "cancelled" | "blocked" | "failed";
+
+export async function shareImageResult(blob: Blob, filename: string): Promise<ShareResult> {
   try {
     // 이미지만 넘긴다 (문구를 같이 넘기면 일부 앱에서 문구가 따로 붙는다)
     await navigator.share({ files: [new File([blob], filename, { type: "image/png" })] });
-    return true;
-  } catch {
-    return false;
+    return "shared";
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    if (name === "AbortError") return "cancelled";
+    if (name === "NotAllowedError") return "blocked";
+    return "failed";
   }
+}
+
+/**
+ * 방금 누른 동작이 아직 살아 있는지 (공유 창은 사용자가 누른 직후에만 열 수 있다).
+ * 크롬은 누른 뒤 몇 초, 사파리는 더 짧다. 이 기능이 없는 브라우저는 일단 열어 보고, 막히면 blocked 로 처리한다
+ */
+export function hasUserActivation(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return navigator.userActivation?.isActive !== false;
+}
+
+/** 파일 이름에 못 쓰는 글자를 뺀다 (윈도·안드로이드 저장소 기준) */
+export function safeFilePart(name: string): string {
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim();
+  return cleaned || "friendvill";
 }
 
 /** 이미지 파일로 내려받기 */

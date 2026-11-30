@@ -39,3 +39,34 @@ export const villageMeta = defineMessages({
     description: "わたしのことをどう思ってるか答えてね。その答えから生まれたキャラが わたしの村に引っ越してくるよ。",
   },
 });
+
+/** 링크 미리보기 이미지 안 글 (lib/og.tsx) */
+export const ogText = defineMessages({
+  ko: {
+    brand: "프렌빌",
+    tagline: "친구가 그린 나의 마을",
+    taglineSub: "친구들이 그려 준 내 캐릭터가 입주해요",
+    alt: "프렌빌 — 친구가 그린 나의 마을",
+    villageTitle: (owner: string) => `${owner}네 마을`,
+    recruiting: (count: number) => `주민 모집 중 · 지금 ${count}명`,
+    firstResident: "첫 번째 주민을 모집해요",
+  },
+  en: {
+    brand: "FRIENDVILL",
+    tagline: "The village my friends drew",
+    taglineSub: "Characters drawn by your friends move in",
+    alt: "FRIENDVILL — The village my friends drew",
+    villageTitle: (owner: string) => `${owner}'s Village`,
+    recruiting: (count: number) => `Now recruiting · ${count} ${count === 1 ? "resident" : "residents"}`,
+    firstResident: "Looking for the first resident",
+  },
+  ja: {
+    brand: "FRIENDVILL",
+    tagline: "友だちが描いたわたしの村",
+    taglineSub: "友だちが描いたキャラが引っ越してくる",
+    alt: "FRIENDVILL — 友だちが描いたわたしの村",
+    villageTitle: (owner: string) => `${owner}の村`,
+    recruiting: (count: number) => `住民募集中 · いま${count}人`,
+    firstResident: "最初の住民を募集中",
+  },
+});

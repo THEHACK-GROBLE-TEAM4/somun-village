@@ -25,6 +25,7 @@ import { CHEER_MAX, ROLE, SCENE_MAX, TAG_QUESTIONS } from "@/lib/survey/roles";
 import { toLocale, type Locale } from "@/lib/i18n/locale";
 import { analysisInProgress, runAnalysis } from "./analysis-job";
 import { characterTextWithLlm, llmEnabled } from "./llm";
+import { clip } from "./clip";
 import { adminConfigured, uidFromIdToken } from "./firebase-admin";
 import { checkTexts, passesWordList } from "./moderate";
 import { getStore } from "./store";
@@ -146,20 +147,6 @@ export async function addResident(
   const body = (input ?? {}) as Record<string, unknown>;
   const answers = parseAnswers(body.answers);
   const parts = parseParts(body.parts);
-  const name = text(body.name, 12, "캐릭터 이름");
-  const intro =
-    typeof body.intro === "string" ? body.intro.trim().slice(0, 60) : "";
-  const lines = Array.isArray(body.lines)
-    ? body.lines
-        .filter((line): line is string => typeof line === "string")
-        .slice(0, 3)
-        .map((line) => line.trim().slice(0, 30))
-        .filter(Boolean)
-    : [];
-  const nickname =
-    typeof body.nickname === "string" && body.nickname.trim()
-      ? body.nickname.trim().slice(0, 12)
-      : null;
 
   const store = await getStore();
   const village = await store.getVillage(villageId);
@@ -167,6 +154,24 @@ export async function addResident(
   if (village.residentCount >= MAX_RESIDENTS) {
     throw new AppError("이 마을은 주민이 가득 찼어요.");
   }
+
+  // 글자 수 한도는 마을 언어에 따라 다르다 (영어는 길게)
+  const max = CHARACTER_TEXT_MAX[toLocale(village.locale)];
+  // 이름 후보는 설문 화면 언어로 만들어서(한국어 마을을 영어로 보는 친구는 영어 후보) 언어 중 가장 긴 한도로 검사한다
+  const name = text(body.name, NAME_MAX_ANY, "캐릭터 이름");
+  const intro =
+    typeof body.intro === "string" ? body.intro.trim().slice(0, max.intro) : "";
+  const lines = Array.isArray(body.lines)
+    ? body.lines
+        .filter((line): line is string => typeof line === "string")
+        .slice(0, 3)
+        .map((line) => line.trim().slice(0, max.line))
+        .filter(Boolean)
+    : [];
+  const nickname =
+    typeof body.nickname === "string" && body.nickname.trim()
+      ? body.nickname.trim().slice(0, max.name)
+      : null;
 
   // 직접 쓴 글은 저장하기 전에 한 번에 걸러 낸다 (금칙어 → LLM)
   const scene = answers[ROLE.scene]?.slice(0, SCENE_MAX) || null;
@@ -557,9 +562,22 @@ const DEFAULT_CHARACTER_TEXT: Record<Locale, CharacterText> = {
   },
 };
 
-/** 개수와 길이를 맞춘다. 모자라면 기본 문구로 채운다 */
+/**
+ * 캐릭터 이름·한 줄 소개·대사 글자 수 한도 (마을 언어별). 입주할 때(addResident)도 같은 한도로 본다.
+ * LLM 에게는 이보다 짧게 쓰라고 한다 (lib/server/llm.ts CHARACTER_PROMPT). 영어는 같은 말도 글자가 많아서 넉넉히 둔다
+ */
+const CHARACTER_TEXT_MAX: Record<Locale, { name: number; intro: number; line: number }> = {
+  ko: { name: 12, intro: 60, line: 30 },
+  en: { name: 16, intro: 80, line: 40 },
+  ja: { name: 12, intro: 60, line: 30 },
+};
+
+/** 캐릭터 이름 길이 한도 중 가장 긴 것 */
+const NAME_MAX_ANY = Math.max(...Object.values(CHARACTER_TEXT_MAX).map((m) => m.name));
+
+/** 개수와 길이를 맞춘다 (단어 중간에서 자르지 않는다). 모자라면 기본 문구로 채운다 */
 function fitList(values: string[], count: number, max: number, fallback: string[]) {
-  const cleaned = values.map((v) => v.trim().slice(0, max)).filter(Boolean);
+  const cleaned = values.map((v) => clip(v, max)).filter(Boolean);
   const unique = [...new Set(cleaned)];
   for (const f of fallback) if (unique.length < count && !unique.includes(f)) unique.push(f);
   return unique.slice(0, count);
@@ -583,15 +601,16 @@ export async function generateCharacterText(
   if (!draft) return fallback;
 
   // 모델이 쓴 글이라 금칙어만 한 번 더 본다
-  const intro = draft.intro.trim().slice(0, 60);
+  const max = CHARACTER_TEXT_MAX[locale];
+  const intro = clip(draft.intro, max.intro);
   return {
     nameCandidates: fitList(
       draft.names.filter(passesWordList),
       3,
-      12,
+      max.name,
       fallback.nameCandidates,
     ),
     intro: intro && passesWordList(intro) ? intro : fallback.intro,
-    lines: fitList(draft.lines.filter(passesWordList), 3, 30, fallback.lines),
+    lines: fitList(draft.lines.filter(passesWordList), 3, max.line, fallback.lines),
   };
 }
