@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { inAppBrowser, kakaoOpenExternalUrl, signInWithGoogle } from "@/lib/firebase-client";
+import { useEffect, useState } from "react";
+import {
+  androidChromeUrl,
+  inAppBrowser,
+  iosSafariUrl,
+  kakaoOpenExternalUrl,
+  mobileOs,
+  signInWithGoogle,
+} from "@/lib/firebase-client";
 import { useLocale } from "@/lib/i18n/context";
 import { authText } from "@/lib/i18n/messages/auth";
 import { keepWords } from "@/lib/i18n/messages/common";
@@ -10,9 +17,14 @@ import { Button } from "./ui";
 /** 팝업을 닫았을 때처럼 사용자에게 알릴 필요 없는 실패 */
 const QUIET_ERRORS = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
 
+/** 안드로이드에서 크롬으로 자동으로 넘긴 적이 있는지 (크롬이 없어 같은 주소로 돌아왔을 때 다시 넘기지 않으려고) */
+const CHROME_TRIED_KEY = "somun-village:open-chrome-tried";
+
 /**
- * 구글 로그인 버튼. 앱 안 브라우저(카카오톡 등)에서는 구글이 로그인을 막으므로
+ * 구글 로그인 버튼. 앱 안 브라우저(카카오톡·인스타그램 등)에서는 구글이 로그인을 막으므로
  * 버튼 대신 바깥 브라우저로 여는 방법을 안내한다.
+ * - 안드로이드(카카오톡 말고): 들어오자마자 한 번 크롬으로 넘기고, 크롬으로 열기 버튼도 둔다
+ * - 아이폰: 사파리로 열기 버튼(iOS 17 이상) + 인스타그램이면 ⋯ 메뉴 순서 안내
  */
 export function GoogleLoginButton({
   label,
@@ -27,21 +39,66 @@ export function GoogleLoginButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inApp] = useState(inAppBrowser);
+  const [os] = useState(mobileOs);
   const [copied, setCopied] = useState(false);
+  const toChrome = inApp !== null && inApp !== "kakao" && os === "android";
+  const toSafari = inApp !== null && inApp !== "kakao" && os === "ios";
+
+  useEffect(() => {
+    if (!toChrome) return;
+    try {
+      if (sessionStorage.getItem(CHROME_TRIED_KEY)) return;
+      sessionStorage.setItem(CHROME_TRIED_KEY, "1");
+    } catch {
+      return;
+    }
+    window.location.href = androidChromeUrl();
+  }, [toChrome]);
 
   if (inApp) {
+    const guide =
+      inApp === "kakao"
+        ? t.inAppKakao
+        : toChrome
+          ? t.inAppAndroid
+          : toSafari
+            ? t.inAppIos
+            : inApp === "instagram"
+              ? null
+              : t.inAppOther;
+    const openLink = "flex h-11 items-center justify-center rounded-2xl bg-[#3A2718] font-semibold text-white";
     return (
       <div className={`flex flex-col gap-2 rounded-2xl bg-[#FFF4E6] p-4 text-sm ${keepWords(locale)}`}>
         <p className="font-semibold">{t.inAppTitle}</p>
-        <p className="text-[#7A6250]">{inApp === "kakao" ? t.inAppKakao : t.inAppOther}</p>
-        {inApp === "kakao" ? (
-          <a
-            href={kakaoOpenExternalUrl()}
-            className="flex h-11 items-center justify-center rounded-2xl bg-[#3A2718] font-semibold text-white"
-          >
+        {guide && <p className="text-[#7A6250]">{guide}</p>}
+        {inApp === "kakao" && (
+          <a href={kakaoOpenExternalUrl()} className={openLink}>
             {t.openInBrowser}
           </a>
-        ) : (
+        )}
+        {toChrome && (
+          <a href={androidChromeUrl()} className={openLink}>
+            {t.openInChrome}
+          </a>
+        )}
+        {toSafari && (
+          <a href={iosSafariUrl()} className={openLink}>
+            {t.openInSafari}
+          </a>
+        )}
+        {inApp === "instagram" && !toChrome && (
+          <ol className="flex flex-col gap-1.5 rounded-xl bg-white p-3 text-[#4A3222]">
+            {t.inAppInstagramSteps.map((step, i) => (
+              <li key={step} className="flex items-center gap-2">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#F08A24] text-[11px] font-bold text-white">
+                  {i + 1}
+                </span>
+                <span className="font-semibold">{step}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {inApp !== "kakao" && (
           <Button
             variant="secondary"
             onClick={async () => {

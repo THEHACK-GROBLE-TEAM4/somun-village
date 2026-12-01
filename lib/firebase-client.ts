@@ -85,16 +85,44 @@ export function useAuthUser(): AuthState {
   return state;
 }
 
+/** 앱 안 브라우저 종류. 인스타그램은 안내 문구가 달라서 따로 나눈다 */
+export type InAppBrowser = "kakao" | "instagram" | "other";
+
 /**
  * 구글은 앱 안 브라우저(웹뷰)에서 로그인을 막는다 (disallowed_useragent).
- * 카카오톡·인스타그램·페이스북·라인·네이버·에브리타임 앱 안이면 true
+ * 카카오톡·인스타그램·페이스북·라인·네이버·에브리타임 앱 안이면 그 종류, 아니면 null
  */
-export function inAppBrowser(): "kakao" | "other" | null {
+export function inAppBrowser(): InAppBrowser | null {
   if (typeof navigator === "undefined") return null;
   const ua = navigator.userAgent;
   if (/KAKAOTALK/i.test(ua)) return "kakao";
-  if (/Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|everytime|DaumApps|; wv\)/i.test(ua)) return "other";
+  if (/Instagram/i.test(ua)) return "instagram";
+  if (/FBAN|FBAV|Line\/|NAVER\(inapp|everytime|DaumApps|; wv\)/i.test(ua)) return "other";
   return null;
+}
+
+/** 휴대폰 종류 (앱 안 브라우저에서 바깥 브라우저로 넘기는 방법이 다르다) */
+export function mobileOs(): "android" | "ios" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  return null;
+}
+
+/**
+ * 안드로이드 앱 안 브라우저에서 지금 주소를 크롬으로 여는 링크 (intent).
+ * 크롬이 없으면 같은 주소를 그대로 다시 연다
+ */
+export function androidChromeUrl(): string {
+  const { host, pathname, search, hash } = window.location;
+  const fallback = encodeURIComponent(window.location.href);
+  return `intent://${host}${pathname}${search}${hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${fallback};end`;
+}
+
+/** 아이폰(iOS 17 이상) 앱 안 브라우저에서 지금 주소를 사파리로 여는 링크. 예전 iOS 에서는 아무 일도 안 일어난다 */
+export function iosSafariUrl(): string {
+  return `x-safari-${window.location.href}`;
 }
 
 /** 카카오톡에서 지금 주소를 바깥 브라우저로 여는 링크 */
