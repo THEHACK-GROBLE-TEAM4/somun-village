@@ -14,7 +14,7 @@ import { useLocale } from "@/lib/i18n/context";
 import { formatPrice } from "@/lib/i18n/format";
 import { HOME_PATH } from "@/lib/i18n/locale";
 import { commonText, keepWords } from "@/lib/i18n/messages/common";
-import { type CheckoutGuide, unlockText } from "@/lib/i18n/messages/unlock";
+import { unlockText } from "@/lib/i18n/messages/unlock";
 import { saveLastCheckout } from "@/lib/owner";
 import { useOwnerVillage } from "@/lib/useOwnerVillage";
 
@@ -155,7 +155,7 @@ export function UnlockForm({ villageId }: { villageId: string }) {
 
   // 한국어는 "2,900" + 작은 "원", 다른 언어는 "₩2,900" 한 덩어리
   const price = formatPrice(locale);
-  const priceUnit = locale === "ko" && price.endsWith("원") ? "원" : "";
+  const priceUnit = price.endsWith("원") ? "원" : "";
 
   async function pay() {
     if (paying || !ownerToken) return;
@@ -213,7 +213,6 @@ export function UnlockForm({ villageId }: { villageId: string }) {
         <p className={`mt-2 mb-4 text-sm text-[#7A6250] ${keep}`}>
           {again ? t.againBody(newCount, village.residentCount) : t.firstBody}
         </p>
-        {t.checkoutGuide && <CheckoutGuideBox guide={t.checkoutGuide} />}
         {payError && (
           <p role="alert" className="mb-3 text-sm text-red-600">
             {payError}
@@ -263,28 +262,3 @@ export function UnlockForm({ villageId }: { villageId: string }) {
   );
 }
 
-/** 해외 사용자용: 한국어 결제창에서 누를 버튼을 한국어 글자 그대로 보여 주는 안내 */
-function CheckoutGuideBox({ guide }: { guide: CheckoutGuide }) {
-  return (
-    <div className="mb-4 rounded-2xl bg-[#FFF4E6] p-4 text-[#5A3E2B]">
-      <p className="text-sm font-bold">{guide.title}</p>
-      <p className="mt-1 text-xs leading-relaxed text-[#7A6250]">{guide.intro}</p>
-      <ol className="mt-3 flex flex-col gap-2.5">
-        {guide.steps.map((step, i) => (
-          <li key={step.ko} className="flex gap-2.5">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#F08A24] text-[11px] font-bold text-white">
-              {i + 1}
-            </span>
-            <div className="min-w-0">
-              <span lang="ko" className="inline-block rounded-md border border-[#E3D6C5] bg-white px-1.5 py-0.5 text-xs font-bold">
-                {step.ko}
-              </span>
-              <p className="mt-1 text-xs leading-relaxed text-[#7A6250]">{step.text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3 text-[11px] leading-relaxed text-[#8A7360]">{guide.translateTip}</p>
-    </div>
-  );
-}

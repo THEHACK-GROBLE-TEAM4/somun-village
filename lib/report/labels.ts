@@ -30,8 +30,6 @@ export function choiceText(
 
 const DOMAIN_LABELS: Record<Locale, Record<Domain, string>> = {
   ko: { image: "첫인상과 이미지", personality: "성격", year2026: "2026년의 나", relation: "관계" },
-  en: { image: "First impressions", personality: "Personality", year2026: "My 2026", relation: "Friendship" },
-  ja: { image: "第一印象とイメージ", personality: "性格", year2026: "2026年の自分", relation: "関係" },
 };
 
 /** 한국어 영역 이름 (예전 코드 호환) */
@@ -43,8 +41,6 @@ export function domainLabel(domain: Domain, locale: Locale = "ko"): string {
 
 const DEFAULT_TITLE: Record<Locale, string> = {
   ko: "우리 마을 이장님",
-  en: "Our Village Mayor",
-  ja: "わが村の村長さん",
 };
 
 /**

@@ -1,24 +1,25 @@
-// 첫 화면 (한국어). 영어·일본어는 app/en, app/ja
-import { LandingRoute, landingMetadata } from "./_components/LandingRoute";
+// 첫 화면 (서비스 소개, 마을 생성). 본문은 app/_components/Landing.tsx
+import type { Metadata } from "next";
+import { OG_LOCALE } from "@/lib/i18n/locale";
+import { siteMeta } from "@/lib/i18n/messages/meta";
+import { Landing } from "./_components/Landing";
 
-export const metadata = landingMetadata("ko");
+const t = siteMeta.ko;
 
-/**
- * 언어 바꾸기로 고른 언어(쿠키 lang)나, 없으면 브라우저 언어가 영어·일본어면 그 언어 첫 화면으로 보낸다.
- * 그리기 전에 바로 실행돼서 한국어 화면이 잠깐 보이지 않는다
- */
-const REDIRECT_SCRIPT = `(function(){try{
-var m=document.cookie.match(/(?:^|; )lang=(ko|en|ja)/);var t=m&&m[1];
-if(!t){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];
-for(var i=0;i<ls.length;i++){var b=String(ls[i]).toLowerCase().split("-")[0];if(b==="ko"||b==="en"||b==="ja"){t=b;break;}}}
-if(t==="en"||t==="ja")location.replace("/"+t+location.search+location.hash);
-}catch(e){}})();`;
+export const metadata: Metadata = {
+  title: t.title,
+  description: t.description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: t.brand,
+    locale: OG_LOCALE.ko,
+    title: t.title,
+    description: t.description,
+    url: "/",
+  },
+};
 
 export default function HomePage() {
-  return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: REDIRECT_SCRIPT }} />
-      <LandingRoute locale="ko" />
-    </>
-  );
+  return <Landing locale="ko" />;
 }

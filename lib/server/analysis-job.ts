@@ -52,7 +52,7 @@ export async function runAnalysis(villageId: string, version: number): Promise<v
 }
 
 /** 마을 주인 이름을 못 읽었을 때 */
-const DEFAULT_OWNER_NAME: Record<Locale, string> = { ko: "마을 주인", en: "the village owner", ja: "村のオーナー" };
+const DEFAULT_OWNER_NAME: Record<Locale, string> = { ko: "마을 주인" };
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
@@ -99,44 +99,6 @@ const INPUT_KEYS: Record<
     scenes: "친구들이 꼽은 명장면",
     scene: "장면",
     sceneCount: "꼽은 친구 수",
-  },
-  en: {
-    owner: "Person",
-    residentCount: "Number of friends who answered",
-    distribution: "Answer counts by question",
-    domainMatch: "Agreement by area",
-    overallMatch: "Overall agreement",
-    card: "Card stats (0-100, average of the points assigned to each answer)",
-    warmth: "Personality temperature (0 cold to 100 warm)",
-    cardTop: "Standout stats shown on the card",
-    cardAll: "All stats",
-    split: "Questions where friends disagreed",
-    splitQuestion: "Question",
-    splitTop: "Top answers",
-    splitAnswer: "Answer",
-    splitCount: "Friends",
-    scenes: "Highlight moments friends picked",
-    scene: "Moment",
-    sceneCount: "Friends who picked it",
-  },
-  ja: {
-    owner: "本人",
-    residentCount: "回答した友だちの人数",
-    distribution: "質問ごとの回答分布",
-    domainMatch: "領域別の一致度",
-    overallMatch: "全体の一致度",
-    card: "カードの能力値（0〜100、答えごとに決めた点数の平均）",
-    warmth: "性格の温度（0 クール〜100 あたたかい）",
-    cardTop: "カードに出た目立つ能力値",
-    cardAll: "すべての能力値",
-    split: "意見が分かれた質問",
-    splitQuestion: "質問",
-    splitTop: "上位の回答",
-    splitAnswer: "回答",
-    splitCount: "人数",
-    scenes: "友だちが選んだ名場面",
-    scene: "場面",
-    sceneCount: "選んだ友だちの人数",
   },
 };
 

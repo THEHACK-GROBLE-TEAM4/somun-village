@@ -202,10 +202,9 @@ function AbilityBars({ abilities }: { abilities: Abilities | null }) {
         {rows.map(({ label, value }, i) => {
           return (
             <div key={i} className="flex items-center gap-2">
-              {/* 영어·일본어 능력치 이름(Leadership, 不思議ちゃん度)은 길어서 칸을 넓힌다 */}
               <dt
                 className={`shrink-0 text-xs font-bold text-[#5A3E2B] ${
-                  locale === "ko" ? "w-12" : "w-[5.5rem] leading-tight"
+                  "w-12"
                 }`}
               >
                 {label}

@@ -3,7 +3,7 @@
  * 하단에 서비스 주소를 넣어서 공유 자체가 주민 모집 광고가 되게 한다 (기획서 "공유와 확산").
  *
  * 이미지는 화면과 따로(createRoot) 그려서 useLocale() 이 닿지 않는다. 그래서 locale 을 props 로 받는다 (안 주면 한국어).
- * SVG 글자는 줄바꿈이 없어서 글이 긴 영어·일본어는 어림 폭(textWidth)으로 글자 크기를 정한다. 한국어는 예전 글자 수 기준 그대로.
+ * SVG 글자는 줄바꿈이 없어서 글자 수 기준으로 크기를 정한다 (바닥글·이름표는 어림 폭 textWidth 로).
  */
 import { Character, CHARACTER_VIEWBOX } from "@/components/character/Character";
 import {
@@ -56,31 +56,14 @@ function squeeze(text: string, size: number, maxWidth: number) {
     : {};
 }
 
-/**
- * 두 줄까지 접기 (영어·일본어 선택지처럼 긴 글). 영어는 단어 단위, 공백 없는 글은 글자 단위로 나눈다.
- * 한 줄에 들어가면 [글], 아니면 앞줄이 maxWidth 를 넘지 않게 가장 길게 자른 [앞, 뒤]
- */
-function wrapTwo(text: string, size: number, maxWidth: number): string[] {
-  if (textWidth(text, size) <= maxWidth) return [text];
-  const spaced = text.includes(" ");
-  const words = spaced ? text.split(" ") : [...text];
-  const joiner = spaced ? " " : "";
-  let cut = 1;
-  for (let i = 1; i < words.length; i++) {
-    if (textWidth(words.slice(0, i).join(joiner), size) <= maxWidth) cut = i;
-    else break;
-  }
-  return [words.slice(0, cut).join(joiner), words.slice(cut).join(joiner)];
-}
-
-function Frame({ bg, locale, children }: { bg: string; locale: Locale; children: React.ReactNode }) {
+function Frame({ bg, children }: { bg: string; children: React.ReactNode }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={`0 0 ${STORY.width} ${STORY.height}`}
       width={STORY.width}
       height={STORY.height}
-      fontFamily={storyFont(locale)}
+      fontFamily={storyFont()}
     >
       <rect width={STORY.width} height={STORY.height} fill={bg} />
       {children}
@@ -119,7 +102,7 @@ export function VillageStory({
 }) {
   const t = shareText[locale];
   const title = t.storyTitle(ownerName);
-  const titleSize = locale === "ko" ? 88 : fitWidth(title, 940, 88, 56);
+  const titleSize = 88;
   const map = { x: 90, y: 330, w: 900, h: (900 * SCENE.height) / SCENE.width };
   const at = (xPct: number, yPct: number) => ({ x: map.x + (xPct / 100) * map.w, y: map.y + (yPct / 100) * map.h });
   const { placed, emptyLots } = placeResidents(residents);
@@ -128,7 +111,7 @@ export function VillageStory({
   const houseH = (houseW * 52) / 60;
 
   return (
-    <Frame bg="#FDF8EE" locale={locale}>
+    <Frame bg="#FDF8EE">
       <g textAnchor="middle">
         <text
           x={540}
@@ -136,7 +119,6 @@ export function VillageStory({
           fontSize={titleSize}
           fontWeight={900}
           fill={INK}
-          {...(locale === "ko" ? {} : squeeze(title, titleSize, 940))}
         >
           {title}
         </text>
@@ -195,7 +177,7 @@ export function VillageStory({
             ? at(Math.min(p.home.x + 6, 92), Math.min(p.home.y + 6, 97))
             : at(p.home.x, p.home.y);
           const h = charHeight(charW);
-          // 이름표: 짧은 이름은 예전처럼 128, 긴 이름(영어 등)은 글 폭에 맞춰 늘린다
+          // 이름표: 짧은 이름은 128, 긴 이름은 글 폭에 맞춰 늘린다
           const tagW = Math.max(128, Math.ceil(textWidth(p.resident.name, 26)) + 28);
           return (
             <g key={p.resident.id}>
@@ -244,7 +226,6 @@ export function SpecialStory({
   locale?: Locale;
 }) {
   const t = cardText[locale];
-  const ko = locale === "ko";
   const [top, bottom] = SPECIAL_BG;
   const heading = title || specialTitle(special, locale) || t.defaultTitle;
   const charW = 520;
@@ -257,10 +238,8 @@ export function SpecialStory({
   const impressionBox = (x: number, label: string, pick: TopChoice | null, questionId: QuestionId) => {
     const answer = pick ? choiceText(questionId, pick.choiceId, ownerName, locale) : "—";
     const w = 360;
-    const inner = w - 56;
-    // 한국어는 예전 그대로 한 줄. 영어·일본어 선택지는 길어서, 한 줄에 안 들어가면 두 줄로 접는다
-    const oneLine = ko ? fit(answer, [[8, 38], [10, 32]], 28) : fitWidth(answer, inner, 38, 30);
-    const lines = ko || textWidth(answer, oneLine) <= inner ? [answer] : wrapTwo(answer, 26, inner);
+    const oneLine = fit(answer, [[8, 38], [10, 32]], 28);
+    const lines = [answer];
     const answerSize = lines.length === 1 ? oneLine : 26;
     return (
       <g>
@@ -276,7 +255,6 @@ export function SpecialStory({
             fontSize={answerSize}
             fontWeight={900}
             fill={INK}
-            {...(ko ? {} : squeeze(line, answerSize, inner))}
           >
             {line}
           </text>
@@ -305,22 +283,20 @@ export function SpecialStory({
   const barW = 670;
   const warmth = abilities?.warmth ?? null;
 
-  // 머리말: 찰떡 배지가 있으면 그 앞까지
   const header = t.yearHeader(CARD_YEAR, ownerName);
-  const headerMax = (agreed > 0 ? right - 170 : right) - left;
-  const headerSize = ko ? 36 : fitWidth(header, headerMax, 36, 26);
-  const headingSize = ko ? fit(heading, [[9, 80], [12, 64]], 54) : fitWidth(heading, right - left, 80, 48);
+  const headerSize = 36;
+  const headingSize = fit(heading, [[9, 80], [12, 64]], 54);
   const agreedText = t.agreed(agreed);
-  const agreedW = ko ? 150 : Math.max(150, Math.ceil(textWidth(agreedText, 32)) + 44);
+  const agreedW = 150;
   const friendsText = t.friendsBadge(residentCount);
-  const friendsW = ko ? 200 : Math.max(200, Math.ceil(textWidth(friendsText, 26)) + 40);
-  // 능력치 이름 칸: 영어·일본어 이름(Leadership, 不思議ちゃん度)은 길어서 막대를 오른쪽으로 민다
-  const labelW = ko ? 155 : 255;
+  const friendsW = 200;
+  // 능력치 이름 칸 폭
+  const labelW = 155;
   const abilityBarX = left + labelW;
   const abilityBarW = 845 - abilityBarX;
 
   return (
-    <Frame bg={top} locale={locale}>
+    <Frame bg={top}>
       <defs>
         <linearGradient id="story-bg" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={top} />
@@ -359,7 +335,6 @@ export function SpecialStory({
         fontSize={headerSize}
         fontWeight={700}
         fill={MUTED}
-        {...(ko ? {} : squeeze(header, headerSize, headerMax))}
       >
         {header}
       </text>
@@ -377,7 +352,6 @@ export function SpecialStory({
         fontSize={headingSize}
         fontWeight={900}
         fill={INK}
-        {...(ko ? {} : squeeze(heading, headingSize, right - left))}
       >
         {heading}
       </text>
@@ -442,7 +416,7 @@ export function SpecialStory({
           {abilityRows(abilities, locale).map(({ label, value }, i) => {
             const y = 1480 + i * 62;
             if (value === null) return null;
-            const labelSize = ko ? 32 : fitWidth(label, labelW - 20, 32, 24);
+            const labelSize = 32;
             return (
               <g key={i}>
                 <text x={left} y={y + 22} fontSize={labelSize} fontWeight={800} fill={INK}>

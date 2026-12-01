@@ -6,7 +6,6 @@
  */
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import type { Locale } from "@/lib/i18n/locale";
 
 export const STORY = { width: 1080, height: 1920 } as const;
 
@@ -16,13 +15,12 @@ const JA_FONTS = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", 
 
 /**
  * 스토리 이미지 안 글꼴. 이미지(SVG → 그림)로 그릴 때는 웹 글꼴을 못 불러와서 기기에 있는 글꼴을 쓴다.
- * 한글 글꼴만 적으면 일본어 가나가 □로 나오는 기기가 있어서 일본어 글꼴도 뒤에 붙인다.
- * 일본어 화면은 한자가 한국식 모양으로 나오지 않게 일본어 글꼴을 앞에 둔다.
+ * 친구가 쓴 이름·글에 일본어 가나가 섞이면 □로 나오는 기기가 있어서 일본어 글꼴도 뒤에 붙인다.
  */
 export const STORY_FONT = `${KO_FONTS}, ${JA_FONTS}, sans-serif`;
 
-export function storyFont(locale: Locale = "ko"): string {
-  return locale === "ja" ? `${JA_FONTS}, ${KO_FONTS}, sans-serif` : STORY_FONT;
+export function storyFont(): string {
+  return STORY_FONT;
 }
 
 const dataUrlCache = new Map<string, Promise<string>>();

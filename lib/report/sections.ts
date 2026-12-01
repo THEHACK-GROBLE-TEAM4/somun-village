@@ -8,6 +8,4 @@ import type { Locale } from "../i18n/locale.ts";
 
 export const REPORT_SECTION_HEADINGS: Record<Locale, readonly [string, string, string, string, string]> = {
   ko: ["첫인상과 지금", "일하고 움직이는 방식", "감정과 관계", "친구마다 다르게 보이는 얼굴", "2026년이라는 시간"],
-  en: ["First Impressions vs. Now", "How You Work and Move", "Feelings and Friendships", "The Many Faces Friends See", "Your 2026"],
-  ja: ["第一印象と今", "動き方・働き方", "感情と人間関係", "友だちごとに違って見える顔", "2026年という時間"],
 };

@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { CenterMessage, LinkButton } from "@/app/_components/ui";
 import { refreshVillage } from "@/lib/data";
 import { LocaleProvider } from "@/lib/i18n/context";
-import { HOME_PATH, pickLocale, type Locale } from "@/lib/i18n/locale";
+import { HOME_PATH, toLocale, type Locale } from "@/lib/i18n/locale";
 import { paidText } from "@/lib/i18n/messages/unlock";
 import { readLastCheckout } from "@/lib/owner";
 
@@ -27,7 +27,7 @@ const noSubscribe = () => () => {};
 function usePaidLocale(): Locale | null {
   return useSyncExternalStore(
     noSubscribe,
-    () => readLastCheckout()?.locale ?? pickLocale(navigator.languages ?? []),
+    () => toLocale(readLastCheckout()?.locale),
     () => null,
   );
 }

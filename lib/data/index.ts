@@ -36,11 +36,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   try {
     response = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      // 화면 언어: 서버가 오류 문구를 이 언어로 돌려준다
-      headers:
-        body === undefined
-          ? { "x-locale": requestLocale() }
-          : { "content-type": "application/json", "x-locale": requestLocale() },
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });

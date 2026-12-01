@@ -30,58 +30,6 @@ export const ownerText = defineMessages({
     ownerOnlyUnlinked: "주인이라면 마을을 만들 때 저장한 관리 링크로 들어와 주세요.",
     loginToEnter: "구글로 로그인해서 들어가기",
   },
-  en: {
-    kicker: "Manage village",
-    residents: "Residents moved in",
-    countUnit: "",
-    mayorLives: "The Mayor lives in your village now.",
-    residentsLeft: (n: number) => `${n} more ${n === 1 ? "resident" : "residents"} and construction starts on the Mayor's house.`,
-    mayorBuilding: "The Mayor's house is under construction. Unlock the report to finish it.",
-    cheersWaiting: (n: number) => `${n} ${n === 1 ? "message" : "messages"} of cheer from friends ${n === 1 ? "is" : "are"} waiting in your report`,
-    viewReportVersion: (v: number) => `View report (v${v})`,
-    checkReport: "Check my report",
-    recruitTitle: "Invite link",
-    recruitTitleLeft: (n: number) => `${n} more ${n === 1 ? "friend" : "friends"} and you can open your report`,
-    recruitBody: "Drop it in your group chats or IG stories. When a friend finishes the quiz, their character moves in.",
-    copyLink: "Copy link",
-    shareText: (owner: string) => `${owner}'s village is looking for residents! Draw me as a character`,
-    manageTitle: "Owner link",
-    manageLinked:
-      "Your village is linked to your Google account, so you can get in by signing in on the home page. This link is a spare key that works without signing in.",
-    manageUnlinked: "This link is the key to your village. Use it to manage your village from another device.",
-    manageKeepSecret: "Keep it somewhere only you can see, and don't send it to anyone.",
-    copyManageLink: "Copy owner link",
-    ownerOnly: "Only the village owner can see this page.",
-    ownerOnlyLinked: "Sign in with the Google account linked to this village, or open your owner link.",
-    ownerOnlyUnlinked: "If this is your village, open the owner link you saved when you made it.",
-    loginToEnter: "Sign in with Google to enter",
-  },
-  ja: {
-    kicker: "村の管理",
-    residents: "引っ越してきた住民",
-    countUnit: "人",
-    mayorLives: "村長さんが村に住んでいます。",
-    residentsLeft: (n: number) => `あと${n}人集まると、村長さんの家の工事が始まります。`,
-    mayorBuilding: "村長さんの家は工事中です。レポートを開くと完成します。",
-    cheersWaiting: (n: number) => `友だちからの応援メッセージ${n}件がレポートで待っています`,
-    viewReportVersion: (v: number) => `レポートを見る (v${v})`,
-    checkReport: "レポートを確認する",
-    recruitTitle: "住民募集リンク",
-    recruitTitleLeft: (n: number) => `あと${n}人集まるとレポートを開けます`,
-    recruitBody: "LINEやインスタのストーリーに載せてみよう。友だちが質問に答え終わると、キャラが引っ越してきます。",
-    copyLink: "リンクをコピー",
-    shareText: (owner: string) => `${owner}の村、住民募集中！わたしをキャラにして描いてね`,
-    manageTitle: "管理リンク",
-    manageLinked:
-      "Googleアカウントに連携済みなので、トップ画面でログインすれば入れます。このリンクはログインなしで入れる予備のカギです。",
-    manageUnlinked: "このリンクが村のカギです。ほかの端末で管理するときは、このリンクから入ってください。",
-    manageKeepSecret: "自分だけが見られる場所に保存して、人には送らないでください。",
-    copyManageLink: "管理リンクをコピー",
-    ownerOnly: "村の持ち主だけが見られる画面です。",
-    ownerOnlyLinked: "村に連携したGoogleアカウントでログインするか、管理リンクから入ってください。",
-    ownerOnlyUnlinked: "持ち主の方は、村をつくったときに保存した管理リンクから入ってください。",
-    loginToEnter: "Googleでログインして入る",
-  },
 });
 
 /** 설문을 마친 친구가 마을 주인에게 "입주했어"라고 보내는 글 (NotifyOwnerCard) */
@@ -97,31 +45,5 @@ export const notifyOwnerMessages = defineMessages({
     notify: (owner: string) => `${owner}에게 알리기`,
     copiedPaste: "복사했어요. 카톡에 붙여 넣어 주세요",
     copyPrompt: "아래 글을 복사해서 보내 주세요",
-  },
-  en: {
-    movedIn: (owner: string) => `Hey ${owner}, I just moved into your village! Come see how I drew you`,
-    movedInAfterReport: (owner: string) =>
-      `Hey ${owner}, I just moved into your village! Get an updated report and my answers will be in it`,
-    nthLeft: (owner: string, n: number, remaining: number) =>
-      `Hey ${owner}, I'm resident #${n} in your village! ${remaining} more and you can unlock the report your friends wrote about you`,
-    nthReady: (owner: string, n: number) =>
-      `Hey ${owner}, I'm resident #${n} in your village! You can unlock the report your friends wrote about you now, go look 👀`,
-    ask: (owner: string) => `Tell ${owner} you moved in?`,
-    notify: (owner: string) => `Tell ${owner}`,
-    copiedPaste: "Copied! Paste it into your chat",
-    copyPrompt: "Copy this and send it",
-  },
-  ja: {
-    movedIn: (owner: string) => `${owner}の村に引っ越したよ！わたしが描いたキミを見に来てね`,
-    movedInAfterReport: (owner: string) =>
-      `${owner}の村に新しく引っ越したよ！レポートを更新すると、わたしの答えも入るんだって`,
-    nthLeft: (owner: string, n: number, remaining: number) =>
-      `${owner}の村の${n}人目の住民になったよ！あと${remaining}人来たら、友だちが書いたキミのレポートが開けるって`,
-    nthReady: (owner: string, n: number) =>
-      `${owner}の村の${n}人目の住民になったよ！友だちが書いたキミのレポート、もう開けるって。早く見て 👀`,
-    ask: (owner: string) => `${owner}に引っ越したことを知らせますか？`,
-    notify: (owner: string) => `${owner}に知らせる`,
-    copiedPaste: "コピーしました。LINEなどに貼り付けてね",
-    copyPrompt: "下の文をコピーして送ってね",
   },
 });

@@ -112,24 +112,6 @@ export const ABILITY_LABELS: Record<Locale, Record<AbilityKey, string>> = {
     empathy: "공감력",
     homebody: "집콕력",
   },
-  en: {
-    energy: "Energy",
-    humor: "Humor",
-    grit: "Grind",
-    leader: "Leadership",
-    quirky: "Quirk",
-    empathy: "Empathy",
-    homebody: "Homebody",
-  },
-  ja: {
-    energy: "テンション",
-    humor: "笑い",
-    grit: "意識高さ",
-    leader: "リーダー力",
-    quirky: "不思議ちゃん度",
-    empathy: "共感力",
-    homebody: "おうち力",
-  },
 };
 
 /** 한국어 이름 (예전 코드 호환) */
@@ -243,8 +225,6 @@ export function withCardStats(report: Pick<Report, "specialCharacter" | "stats">
 
 const WARMTH_LABELS: Record<Locale, [string, string, string, string, string]> = {
   ko: ["얼음장", "시원한 편", "미지근", "따뜻한 편", "난로"],
-  en: ["Ice cold", "Cool", "Lukewarm", "Warm", "Toasty"],
-  ja: ["氷点下", "ひんやり", "ぬるめ", "あったか", "こたつ級"],
 };
 
 /** 성격 온도 구간 이름 */

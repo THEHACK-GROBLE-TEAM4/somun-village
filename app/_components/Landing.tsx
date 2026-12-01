@@ -7,7 +7,7 @@ import { keepWords } from "@/lib/i18n/messages/common";
 import { landingText } from "@/lib/i18n/messages/landing";
 import { villageText } from "@/lib/i18n/messages/village";
 import { HomeStart } from "./HomeStart";
-import { LanguageSwitcher } from "./LanguageSwitcher";
+
 import "../landing.css";
 
 /** 첫 화면 마을에 서 있는 예시 주민 */
@@ -35,9 +35,7 @@ export function Landing({ locale }: { locale: Locale }) {
   const keep = keepWords(locale);
   return (
     <main className="flex flex-1 flex-col">
-      <div className="flex justify-end px-4 pt-3">
-        <LanguageSwitcher current={locale} />
-      </div>
+
       {/* 첫 화면: 제목 + 마을 그림 */}
       <section className="lp-hero relative overflow-hidden">
         <div className="relative z-10 flex flex-col items-center px-5 pt-7 text-center">
@@ -45,7 +43,7 @@ export function Landing({ locale }: { locale: Locale }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/logo.webp" alt={villageText[locale].logoAlt} width={960} height={355} className="lp-logo mx-auto h-auto w-[92%]" />
             <span className="mt-2 block text-[19px] font-extrabold tracking-tight text-[#4A3222]">
-              {t.heroTitle.join(locale === "ja" ? "" : " ")}
+              {t.heroTitle.join(" ")}
             </span>
           </h1>
           <p className={`mt-1.5 text-[15px] text-[#7A5A3E] ${keep}`}>
