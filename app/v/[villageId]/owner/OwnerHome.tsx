@@ -2,7 +2,7 @@
 
 import { CopyField } from "@/app/_components/CopyField";
 import { GoogleLoginButton } from "@/app/_components/GoogleLoginButton";
-import { LanguageSwitcher } from "@/app/_components/LanguageSwitcher";
+
 import { LinkAccountCard } from "@/app/_components/LinkAccountCard";
 import { Card, CenterMessage, LinkButton } from "@/app/_components/ui";
 import { MIN_RESIDENTS_FOR_REPORT } from "@/lib/constants";
@@ -90,7 +90,7 @@ export function OwnerHome({ villageId }: { villageId: string }) {
           <p className="text-sm font-semibold text-[#C96A12]">{t.kicker}</p>
           <h1 className="text-2xl font-bold break-words">{c.villageOf(village.ownerName)}</h1>
         </div>
-        <LanguageSwitcher current={locale} className="shrink-0" />
+
       </header>
 
       {recruiting && recruitCard}

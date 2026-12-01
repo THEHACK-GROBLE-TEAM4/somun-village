@@ -6,7 +6,7 @@ export async function POST(
   request: Request,
   ctx: RouteContext<"/api/villages/[villageId]/residents">,
 ) {
-  return respond(request, async () => {
+  return respond(async () => {
     const { villageId } = await ctx.params;
     return addResident(villageId, await readJson(request));
   });

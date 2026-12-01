@@ -1,8 +1,6 @@
 /** 특별 캐릭터 카드 문구 (components/character/SpecialCard.tsx, 스토리 이미지 components/share/stories.tsx) */
 import { defineMessages } from "../messages";
 
-const friends = (n: number) => `${n} ${n === 1 ? "friend" : "friends"}`;
-
 export const cardText = defineMessages({
   ko: {
     yearHeader: (year: number, owner: string) => `${year} 한 해 동안 친구들이 본 ${owner}`,
@@ -26,49 +24,5 @@ export const cardText = defineMessages({
     footer: (n: number, owner: string) => `FRIENDVILL · 친구 ${n}명이 만든 ${owner} 카드`,
     /** 스토리 이미지 아래 큰 글씨, 이미지 대체 글 */
     madeBy: (n: number, owner: string) => `친구 ${n}명이 만든 ${owner}`,
-  },
-  en: {
-    yearHeader: (year: number, owner: string) => `${owner}'s ${year}, through friends' eyes`,
-    defaultTitle: "Our Village Mayor",
-    agreed: (n: number) => `${n} spot-on`,
-    characterAlt: (owner: string) => `${owner}'s special character`,
-    versionBadge: (version: number, n: number) => `v${version} · ${friends(n)}`,
-    friendsBadge: friends,
-    impressionTitle: "First impression → Now",
-    before: "At first",
-    after: "Now",
-    ratio: (answered: number, count: number) => `${count} of ${answered}`,
-    warmthTitle: "Vibe temp",
-    cold: "Cold",
-    warm: "Warm",
-    abilitiesTitle: "Stats",
-    consensus: "What everyone agrees on",
-    unanimous: "What everyone agrees on · Unanimous",
-    mystery: "The mystery side",
-    lockedHint: (n: number) => `Unlock to see the stats and report from ${friends(n)}`,
-    footer: (n: number, owner: string) => `FRIENDVILL · ${owner}'s card, made by ${friends(n)}`,
-    madeBy: (n: number, owner: string) => `${owner}, made by ${friends(n)}`,
-  },
-  ja: {
-    yearHeader: (year: number, owner: string) => `${year}年、友だちから見た${owner}`,
-    defaultTitle: "わが村の村長さん",
-    agreed: (n: number) => `ぴったり ${n}`,
-    characterAlt: (owner: string) => `${owner}のスペシャルキャラ`,
-    versionBadge: (version: number, n: number) => `v${version} · 友だち${n}人`,
-    friendsBadge: (n: number) => `友だち${n}人`,
-    impressionTitle: "第一印象 → いま",
-    before: "最初は",
-    after: "いまは",
-    ratio: (answered: number, count: number) => `${answered}人中${count}人`,
-    warmthTitle: "性格温度",
-    cold: "つめたい",
-    warm: "あたたかい",
-    abilitiesTitle: "ステータス",
-    consensus: "みんなが認めるわたし",
-    unanimous: "みんなが認めるわたし · 満場一致",
-    mystery: "なぞめいたわたし",
-    lockedHint: (n: number) => `購入すると、友だち${n}人がつけたステータスとレポートが見られます`,
-    footer: (n: number, owner: string) => `FRIENDVILL · 友だち${n}人がつくった${owner}カード`,
-    madeBy: (n: number, owner: string) => `友だち${n}人がつくった${owner}`,
   },
 });

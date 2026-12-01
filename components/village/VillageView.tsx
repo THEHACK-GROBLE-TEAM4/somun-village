@@ -383,10 +383,7 @@ function Walker({
           {bubble && (
             <span
               key={bubble.key}
-              // 영어·일본어 대사는 길어서(영어 최대 40자) 한 줄로 두면 지도 밖으로 나간다. 한국어 말고는 말풍선 폭에서 접는다
-              className={`vl-bubble pointer-events-none absolute bottom-full left-1/2 mb-0.5 max-w-36 rounded-xl bg-white px-2 py-1 text-[11px] leading-tight font-medium shadow ${
-                locale === "ko" ? "whitespace-nowrap" : "w-max text-center"
-              }`}
+              className="vl-bubble pointer-events-none absolute bottom-full left-1/2 mb-0.5 max-w-36 rounded-xl bg-white px-2 py-1 text-[11px] leading-tight font-medium whitespace-nowrap shadow"
             >
               {bubble.text}
             </span>

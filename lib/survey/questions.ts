@@ -11,8 +11,6 @@
 import type { Locale } from "@/lib/i18n/locale";
 import type { Answers, QuestionId } from "@/lib/types";
 import { josa } from "./josa";
-import { EN } from "./questions.en";
-import { JA } from "./questions.ja";
 import { CHEER_MAX, SCENE_MAX } from "./roles";
 
 export type Section = "impression" | "personality" | "imagine" | "year" | "message";
@@ -228,65 +226,21 @@ export const QUESTIONS: Question[] = [
   text("q20", "message", "{이름}에게 한마디! 놀려도 됨, 욕은 안 됨", CHEER_MAX, "40자까지 쓸 수 있어요"),
 ];
 
-/* ───────────────────────── 다른 언어 ─────────────────────────
- * 영어·일본어는 문항 id·선택지 id·순서·글자 수 제한이 한국어와 같고 문구만 다르다 (questions.en.ts, questions.ja.ts).
- * 뜻이 한국어와 꼭 같을 필요는 없지만, 선택지가 캐릭터 파츠(lib/character/parts.ts)와
- * 카드 점수(lib/report/card.ts)에 묶여 있어서 각 선택지의 "결"은 한국어 선택지와 맞춘다.
- * 이름 자리는 언어와 상관없이 {이름} 으로 쓴다 (조사 표시 {을/를} 은 한국어에서만).
- */
+/* 언어별로 찾는 함수들. 지금은 한국어만 있다 (영어·일본어는 2026-12-01에 뺐다). */
 
-/** 한 언어의 문구 */
-export type QuestionLocale = {
-  sections: Record<Section, string>;
-  /** 이름이 없을 때(리포트·통계 화면) 쓰는 자리 표시 */
-  namePlaceholder: string;
-  questions: Record<
-    QuestionId,
-    { template: string; options?: Record<string, string>; placeholder?: string }
-  >;
+const TEXTS: Record<Locale, { sections: Record<Section, string>; namePlaceholder: string }> = {
+  ko: { sections: SECTION_LABELS, namePlaceholder: NAME_PLACEHOLDER },
 };
-
-function localize(base: Question[], texts: QuestionLocale): Question[] {
-  const fill = (template: string) => renderText(template, texts.namePlaceholder);
-  return base.map((q): Question => {
-    const t = texts.questions[q.id];
-    if (!t) return q;
-    if (q.kind === "text") {
-      return { ...q, template: t.template, text: fill(t.template), placeholder: t.placeholder ?? q.placeholder };
-    }
-    return {
-      ...q,
-      template: t.template,
-      text: fill(t.template),
-      options: q.options.map((o) => {
-        const template = t.options?.[o.id] ?? o.template;
-        return { ...o, template, label: fill(template) };
-      }),
-    };
-  });
-}
-
-const KO: QuestionLocale = {
-  sections: SECTION_LABELS,
-  namePlaceholder: NAME_PLACEHOLDER,
-  questions: {},
-};
-
-const TEXTS: Record<Locale, QuestionLocale> = { ko: KO, en: EN, ja: JA };
 
 const BY_LOCALE: Record<Locale, Question[]> = {
   ko: QUESTIONS,
-  en: localize(QUESTIONS, EN),
-  ja: localize(QUESTIONS, JA),
 };
 
 const BY_ID: Record<Locale, Map<QuestionId, Question>> = {
   ko: new Map(BY_LOCALE.ko.map((q) => [q.id, q])),
-  en: new Map(BY_LOCALE.en.map((q) => [q.id, q])),
-  ja: new Map(BY_LOCALE.ja.map((q) => [q.id, q])),
 };
 
-/** 그 언어의 20문항 (id·순서는 언어와 상관없이 같다) */
+/** 20문항 */
 export function questionsFor(locale: Locale = "ko"): Question[] {
   return BY_LOCALE[locale];
 }
@@ -317,7 +271,6 @@ export function optionLabel(questionId: QuestionId, optionId: string, locale: Lo
  * 객관식은 있는 선택지여야 하고, 주관식은 글자 수 안이면 된다 (빈 값 = 건너뜀, 허용).
  */
 export function isValidAnswer(q: Question, value: string | undefined): boolean {
-  // 문항 id·선택지 id는 언어와 상관없이 같아서 한국어 정의로 검사해도 된다
   if (value === undefined) return false;
   if (q.kind === "choice") return q.options.some((o) => o.id === value);
   return [...value.trim()].length <= q.maxLength;

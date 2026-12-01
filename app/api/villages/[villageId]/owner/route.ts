@@ -17,7 +17,7 @@ export async function POST(
   request: Request,
   ctx: RouteContext<"/api/villages/[villageId]/owner">,
 ) {
-  return respond(request, async () => {
+  return respond(async () => {
     const { villageId } = await ctx.params;
     const { action, ownerToken, idToken, code, version } = await readJson(request);
     const cred = { ownerToken, idToken };

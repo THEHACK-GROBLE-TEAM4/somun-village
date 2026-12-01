@@ -155,10 +155,8 @@ export async function addResident(
     throw new AppError("이 마을은 주민이 가득 찼어요.");
   }
 
-  // 글자 수 한도는 마을 언어에 따라 다르다 (영어는 길게)
   const max = CHARACTER_TEXT_MAX[toLocale(village.locale)];
-  // 이름 후보는 설문 화면 언어로 만들어서(한국어 마을을 영어로 보는 친구는 영어 후보) 언어 중 가장 긴 한도로 검사한다
-  const name = text(body.name, NAME_MAX_ANY, "캐릭터 이름");
+  const name = text(body.name, max.name, "캐릭터 이름");
   const intro =
     typeof body.intro === "string" ? body.intro.trim().slice(0, max.intro) : "";
   const lines = Array.isArray(body.lines)
@@ -550,30 +548,16 @@ const DEFAULT_CHARACTER_TEXT: Record<Locale, CharacterText> = {
     intro: "알고 보면 더 매력 있는 친구",
     lines: ["안녕!", "오늘 뭐 해?", "가자!"],
   },
-  en: {
-    nameCandidates: ["Mochi", "Sparkle", "Bean"],
-    intro: "Way more fun once you get to know them",
-    lines: ["Hey!", "What's up?", "Let's go!"],
-  },
-  ja: {
-    nameCandidates: ["もちまる", "きらり", "ぽてと"],
-    intro: "知れば知るほどクセになる人",
-    lines: ["やっほー!", "今日なにする?", "行こ行こ!"],
-  },
 };
 
 /**
- * 캐릭터 이름·한 줄 소개·대사 글자 수 한도 (마을 언어별). 입주할 때(addResident)도 같은 한도로 본다.
- * LLM 에게는 이보다 짧게 쓰라고 한다 (lib/server/llm.ts CHARACTER_PROMPT). 영어는 같은 말도 글자가 많아서 넉넉히 둔다
+ * 캐릭터 이름·한 줄 소개·대사 글자 수 한도. 입주할 때(addResident)도 같은 한도로 본다.
+ * LLM 에게는 이보다 짧게 쓰라고 한다 (lib/server/llm.ts CHARACTER_PROMPT)
  */
 const CHARACTER_TEXT_MAX: Record<Locale, { name: number; intro: number; line: number }> = {
   ko: { name: 12, intro: 60, line: 30 },
-  en: { name: 16, intro: 80, line: 40 },
-  ja: { name: 12, intro: 60, line: 30 },
 };
 
-/** 캐릭터 이름 길이 한도 중 가장 긴 것 */
-const NAME_MAX_ANY = Math.max(...Object.values(CHARACTER_TEXT_MAX).map((m) => m.name));
 
 /** 개수와 길이를 맞춘다 (단어 중간에서 자르지 않는다). 모자라면 기본 문구로 채운다 */
 function fitList(values: string[], count: number, max: number, fallback: string[]) {

@@ -29,7 +29,7 @@ import { styles } from "./styles";
  * title 이 없을 때 읽어 주는 이름. 이 컴포넌트는 서버 컴포넌트(첫 화면)에서도 쓰여서
  * useLocale() 대신 locale 을 props 로 받는다 (안 주면 한국어)
  */
-const DEFAULT_LABEL: Record<Locale, string> = { ko: "캐릭터", en: "Character", ja: "キャラクター" };
+const DEFAULT_LABEL: Record<Locale, string> = { ko: "캐릭터" };
 
 /** PNG 한 장의 크기 (300 x 360) */
 const PNG = { width: 300, height: 360 } as const;

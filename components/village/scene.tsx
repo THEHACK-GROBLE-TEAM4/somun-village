@@ -81,8 +81,8 @@ export function MayorHouse({ state, size = 92, locale }: { state: MayorHouseStat
     <svg viewBox="0 0 100 92" width={size} height={(size * 92) / 100} aria-hidden>
       <image href={`${BASE}/mayor_${state}.png`} width={100} height={92} />
       {state === "building" && (
-        // 노란 공사 표지판 위 (meta.json mayorBuildingLabel: 0.5, 0.747). 표지판 폭이 34쯤이라 영어는 조금 작게
-        <text x={50} y={92 * 0.747 + 3} textAnchor="middle" fontSize={loc === "en" ? 6.5 : 8} fontWeight={800} fill={LABEL}>
+        // 노란 공사 표지판 위 (meta.json mayorBuildingLabel: 0.5, 0.747).
+        <text x={50} y={92 * 0.747 + 3} textAnchor="middle" fontSize={8} fontWeight={800} fill={LABEL}>
           {villageText[loc].buildingSign}
         </text>
       )}
@@ -98,8 +98,8 @@ export function RecruitSign({ locale }: { locale?: Locale } = {}) {
   return (
     <svg viewBox="0 0 120 70" width={120} height={70} aria-hidden>
       <image href={`${BASE}/sign.png`} width={120} height={70} />
-      {/* 팻말 판 가운데 (meta.json signLabel: 0.5, 0.279). 판 폭이 98쯤이라 영어는 조금 작게 */}
-      <text x={60} y={70 * 0.279 + 5} textAnchor="middle" fontSize={loc === "en" ? 11 : 14} fontWeight={800} fill={LABEL}>
+      {/* 팻말 판 가운데 (meta.json signLabel: 0.5, 0.279). */}
+      <text x={60} y={70 * 0.279 + 5} textAnchor="middle" fontSize={14} fontWeight={800} fill={LABEL}>
         {label}
       </text>
     </svg>
