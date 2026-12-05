@@ -3,6 +3,8 @@ import { Character } from "@/components/character/Character";
 import type { Parts } from "@/lib/types";
 import { formatPrice } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locale";
+import { LOGO, villageImage, WINTER } from "@/lib/season";
+import { Snowfall } from "@/components/village/Snowfall";
 import { keepWords } from "@/lib/i18n/messages/common";
 import { landingText } from "@/lib/i18n/messages/landing";
 import { villageText } from "@/lib/i18n/messages/village";
@@ -23,11 +25,11 @@ const STEP_CHARACTER: Parts = { body: "trex", eyes: "smart", mouth: "smile", ite
 /** 진행 단계 그림. 제목·설명은 landingText.steps (같은 순서) */
 const STEP_ART: React.ReactNode[] = [
   // eslint-disable-next-line @next/next/no-img-element
-  <img key="house" src="/village/house_2.png" alt="" className="w-[88%]" />,
+  <img key="house" src={villageImage("house_2")} alt="" className="w-[88%]" />,
   <Character key="dog" parts={{ ...STEP_CHARACTER, body: "dog", item: "mic" }} size={86} silhouette className="max-w-none translate-y-[10%]" />,
   <Character key="trex" parts={STEP_CHARACTER} size={86} className="max-w-none translate-y-[10%]" />,
   // eslint-disable-next-line @next/next/no-img-element
-  <img key="mayor" src="/village/mayor_done.png" alt="" className="w-[96%]" />,
+  <img key="mayor" src={villageImage("mayor_done")} alt="" className="w-[96%]" />,
 ];
 
 export function Landing({ locale }: { locale: Locale }) {
@@ -37,11 +39,12 @@ export function Landing({ locale }: { locale: Locale }) {
     <main className="flex flex-1 flex-col">
 
       {/* 첫 화면: 제목 + 마을 그림 */}
-      <section className="lp-hero relative overflow-hidden">
+      <section className={`lp-hero relative overflow-hidden ${WINTER ? "lp-winter" : ""}`}>
+        <Snowfall count={44} />
         <div className="relative z-10 flex flex-col items-center px-5 pt-7 text-center">
           <h1 className="w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo.webp" alt={villageText[locale].logoAlt} width={960} height={355} className="lp-logo mx-auto h-auto w-[92%]" />
+            <img src={LOGO.src} alt={villageText[locale].logoAlt} width={LOGO.width} height={LOGO.height} className="lp-logo mx-auto h-auto w-[92%]" />
             <span className="mt-2 block text-[19px] font-extrabold tracking-tight text-[#4A3222]">
               {t.heroTitle.join(" ")}
             </span>
@@ -55,9 +58,9 @@ export function Landing({ locale }: { locale: Locale }) {
 
         <div className="lp-scene relative mt-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/village/ground.webp" alt="" className="lp-ground" />
+          <img src={villageImage("ground", "webp")} alt="" className="lp-ground" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/village/mayor_done.png" alt="" className="lp-mayor" />
+          <img src={villageImage("mayor_done")} alt="" className="lp-mayor" />
           {HERO.map((c, i) => (
             <div
               key={i}

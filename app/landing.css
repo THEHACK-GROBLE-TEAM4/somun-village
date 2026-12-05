@@ -113,3 +113,8 @@
     transform: translate(-50%, -100%);
   }
 }
+
+/* 겨울(lib/season.ts): 하늘을 차가운 하늘색으로 */
+.lp-hero.lp-winter {
+  background: linear-gradient(180deg, #d9ecfb 0%, #eaf4fc 46%, #f6f9fc 100%);
+}

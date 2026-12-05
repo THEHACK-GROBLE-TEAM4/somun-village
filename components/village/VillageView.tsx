@@ -20,6 +20,8 @@ import type { Resident, Village } from "@/lib/types";
 import { useIsOwner } from "@/lib/useOwnerVillage";
 import { chatChance, MAYOR_SPOT, placeResidents, type Placed, seeded } from "./layout";
 import { House, MayorHouse, RecruitSign, SceneBackground } from "./scene";
+import { Snowfall } from "./Snowfall";
+import { LOGO } from "@/lib/season";
 import "./village.css";
 
 type Loaded = { village: Village; residents: Resident[] };
@@ -165,7 +167,7 @@ export function VillageView({ villageId }: { villageId: string }) {
       <header className="flex items-end justify-between px-5 pt-5 pb-3">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo.webp" alt={t.logoAlt} width={960} height={355} className="mb-0.5 h-9 w-auto" />
+          <img src={LOGO.src} alt={t.logoAlt} width={LOGO.width} height={LOGO.height} className="mb-0.5 h-9 w-auto" />
           <h1 className="text-xl font-bold">{t.villageTitle(village.ownerName)}</h1>
         </div>
         <span className="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-bold">{t.residentCount(count)}</span>
@@ -174,6 +176,7 @@ export function VillageView({ villageId }: { villageId: string }) {
       {/* 마을 지도 */}
       <div className="relative mx-3 aspect-[300/440] overflow-hidden rounded-3xl border-4 border-white shadow-sm">
         <SceneBackground />
+        <Snowfall />
 
         {/* 빈 집 자리 */}
         {layout?.emptyLots.map((s) => (

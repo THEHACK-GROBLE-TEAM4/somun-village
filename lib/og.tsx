@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { Locale } from "@/lib/i18n/locale";
+import { WINTER } from "@/lib/season";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_CONTENT_TYPE = "image/png";
@@ -35,9 +36,11 @@ async function loadFont(query: string, text: string): Promise<ArrayBuffer | null
 let baseCache: Promise<string | null> | null = null;
 /** 미리보기 바탕 그림 (한 번만 읽는다) */
 function loadBase(): Promise<string | null> {
-  baseCache ??= readFile(join(process.cwd(), "assets/og/base.png"), "base64")
-    .then((data) => `data:image/png;base64,${data}`)
-    .catch(() => null);
+  // 배포 함수에 그림 파일이 같이 실리도록 경로는 글자 그대로 쓴다 (변수로 넘기면 빠진다). 겨울: lib/season.ts
+  const file = WINTER
+    ? readFile(join(process.cwd(), "assets/og/base_winter.png"), "base64")
+    : readFile(join(process.cwd(), "assets/og/base.png"), "base64");
+  baseCache ??= file.then((data) => `data:image/png;base64,${data}`).catch(() => null);
   return baseCache;
 }
 
