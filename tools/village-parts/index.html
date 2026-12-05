@@ -66,6 +66,11 @@ function addLights(scene, keyPos = [1.5, 5, 6]) {
   const fill = new THREE.DirectionalLight(0xfff1e6, 0.22); fill.position.set(-4, 2, 3); scene.add(fill);
 }
 
+/* ───────── 계절: ?season=winter 면 겨울 그림(눈 덮인 바닥·지붕, 크리스마스트리)을 파일 이름 뒤 _winter 로 만든다 ───────── */
+const WINTER = new URLSearchParams(location.search).get("season") === "winter";
+const SUFFIX = WINTER ? "_winter" : "";
+const SNOW = 0xFBFDFF, SNOW_SHADE = 0xE4EDF6, BERRY = 0xE0484B, HOLLY = 0x5FA36A;
+
 /* ───────── 도형 도우미 (캐릭터 생성기와 같은 재질) ───────── */
 const CREAM = 0xFFF8F0, WHITE = 0xFFFFFF, WOOD = 0xC08A5B, GLASS = 0xBFE4F5, LIT = 0xFFE27A;
 const mat = (color, rough = 0.5) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
@@ -107,6 +112,38 @@ function roof(g, w, h, d, color, pos, o = {}) {
   geo.translate(0, 0, -(d - 2 * r) / 2);
   return add(g, geo, color, pos, { rough: 0.45, ...o });
 }
+/**
+ * 지붕 위 눈 (겨울만): 양쪽 경사면에 두툼한 눈판을 얹고(위쪽 k 만큼), 처마 쪽 끝에 녹아내리는 눈 방울.
+ * 앞쪽 박공(세모 면)은 지붕 색 그대로 보이게 판 두께만 드러난다.
+ */
+function snowRoof(g, w, h, d, pos, k = 0.62) {
+  const [x, y, z] = pos;
+  const half = w / 2, slope = Math.hypot(half, h), a = Math.atan2(h, half);
+  const len = slope * k, t = 0.1, bevel = 0.07;
+  mirrorX(sx => {
+    // 꼭대기에서 경사면을 따라 len/2 내려온 점, 바깥쪽으로 (t/2 + bevel) 띄운다
+    const ux = sx * Math.cos(a), uy = -Math.sin(a);          // 경사 아래 방향
+    const nx = sx * Math.sin(a), ny = Math.cos(a);           // 경사면 바깥 방향
+    const cx = x + ux * (len / 2) + nx * (t / 2 + bevel * 0.6);
+    const cy = y + h + uy * (len / 2) + ny * (t / 2 + bevel * 0.6);
+    rbox(g, len + 0.08, t, d + 0.16, SNOW, [cx, cy, z], { r: 0.045, rough: 0.85, rot: [0, 0, -sx * a] });
+    // 처마 쪽 끝 눈 방울
+    const ex = x + ux * len + nx * (bevel * 0.6), ey = y + h + uy * len + ny * (bevel * 0.6);
+    [-0.4, 0, 0.4].forEach(dz => sphere(g, 0.06, [ex, ey - 0.02, z + dz * d], SNOW, { scale: [1, 1.4, 1] }));
+  });
+  // 용마루를 덮는 둥근 눈
+  cyl(g, 0.09, 0.09, d + 0.16, [x, y + h + 0.06, z], SNOW, { rot: [Math.PI / 2, 0, 0], rough: 0.85 });
+}
+/** 작은 눈사람 (빈 집터, 이장님 집 앞) */
+function snowman(g, pos, s = 1) {
+  const [x, y, z] = pos;
+  sphere(g, 0.2 * s, [x, y + 0.18 * s, z], SNOW, { rough: 0.85 });
+  sphere(g, 0.14 * s, [x, y + 0.46 * s, z], SNOW, { rough: 0.85 });
+  mirrorX(k => sphere(g, 0.022 * s, [x + 0.05 * k * s, y + 0.5 * s, z + 0.125 * s], 0x2C2C2A));
+  cone(g, 0.028 * s, 0.13 * s, [x, y + 0.46 * s, z + 0.19 * s], 0xF28C38, { rot: [Math.PI / 2, 0, 0] });
+  torus(g, 0.12 * s, 0.035 * s, [x, y + 0.36 * s, z], BERRY, { rot: [Math.PI / 2, 0, 0] });
+}
+
 /** 바닥 그림자 */
 function shadow(g, rx, rz, pos = [0, 0.005, 0], opacity = 0.13) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x4a3a2a, transparent: true, opacity, depthWrite: false }));
@@ -124,15 +161,26 @@ function house(g, roofColor) {
   rbox(g, 0.36, 0.56, 0.1, WOOD, [0, 0.3, 0.6], { r: 0.06 });
   sphere(g, 0.03, [0.1, 0.3, 0.66], 0xF2C56A);
   mirrorX(s => {
-    rbox(g, 0.32, 0.3, 0.08, GLASS, [0.47 * s, 0.6, 0.6], { r: 0.05, rough: 0.25 });
-    rbox(g, 0.38, 0.07, 0.14, CREAM, [0.47 * s, 0.42, 0.62], { r: 0.03 });
+    // 겨울엔 창에 불이 켜져 있다
+    rbox(g, 0.32, 0.3, 0.08, WINTER ? LIT : GLASS, [0.47 * s, 0.6, 0.6], { r: 0.05, rough: 0.25, emissive: WINTER ? 0xFFD86A : null });
+    rbox(g, 0.38, 0.07, 0.14, WINTER ? SNOW : CREAM, [0.47 * s, 0.42, 0.62], { r: 0.03 });
   });
-  [[-0.56, 0xF4A6C0], [-0.47, 0xFFE08A], [-0.38, 0xF4A6C0], [0.38, 0xFFFFFF], [0.47, 0xF4A6C0], [0.56, 0xFFE08A]]
-    .forEach(([x, c]) => sphere(g, 0.04, [x, 0.48, 0.68], c));
+  if (WINTER) {
+    snowRoof(g, 1.95, 0.85, 1.5, [0, 1.02, 0]);
+    sphere(g, 0.13, [0.45, 1.65, -0.25], SNOW, { scale: [1, 0.45, 1] });
+    // 문 위 리스
+    torus(g, 0.09, 0.035, [0, 0.66, 0.67], HOLLY);
+    sphere(g, 0.028, [0, 0.58, 0.7], BERRY);
+    // 앞쪽 눈 더미
+    [[-0.56, 0.05], [-0.4, 0.04], [0.42, 0.05], [0.57, 0.04]].forEach(([x, r]) => sphere(g, r + 0.03, [x, 0.04, 0.66], SNOW, { scale: [1.4, 0.7, 1] }));
+  } else {
+    [[-0.56, 0xF4A6C0], [-0.47, 0xFFE08A], [-0.38, 0xF4A6C0], [0.38, 0xFFFFFF], [0.47, 0xF4A6C0], [0.56, 0xFFE08A]]
+      .forEach(([x, c]) => sphere(g, 0.04, [x, 0.48, 0.68], c));
+  }
 }
 
 function emptyLot(g) {
-  sphere(g, 0.85, [0, 0, 0.05], 0xE9DDBF, { scale: [1, 0.06, 0.62] });
+  sphere(g, 0.85, [0, 0, 0.05], WINTER ? SNOW_SHADE : 0xE9DDBF, { scale: [1, 0.06, 0.62] });
   const corners = [[-0.62, -0.32], [0.62, -0.32], [0.62, 0.42], [-0.62, 0.42]];
   corners.forEach(([x, z]) => {
     cyl(g, 0.035, 0.04, 0.34, [x, 0.17, z], 0xC9A27A);
@@ -142,8 +190,14 @@ function emptyLot(g) {
     const [x1, z1] = corners[i], [x2, z2] = corners[(i + 1) % 4];
     tube(g, [[x1, 0.27, z1], [(x1 + x2) / 2, 0.22, (z1 + z2) / 2], [x2, 0.27, z2]], 0.014, 0xF2A7B8);
   }
-  sphere(g, 0.09, [0.2, 0.05, 0.1], 0x9ACB7E, { scale: [1, 0.7, 1] });
-  sphere(g, 0.07, [-0.25, 0.04, -0.05], 0x9ACB7E, { scale: [1, 0.7, 1] });
+  if (WINTER) {
+    // 빈 집터에서 주민을 기다리는 눈사람
+    snowman(g, [0.05, 0.02, 0.05], 1.05);
+    sphere(g, 0.08, [-0.32, 0.04, -0.08], SNOW, { scale: [1.3, 0.6, 1] });
+  } else {
+    sphere(g, 0.09, [0.2, 0.05, 0.1], 0x9ACB7E, { scale: [1, 0.7, 1] });
+    sphere(g, 0.07, [-0.25, 0.04, -0.05], 0x9ACB7E, { scale: [1, 0.7, 1] });
+  }
 }
 
 /* ───────── 이장님 집: empty / building / done ───────── */
@@ -152,11 +206,12 @@ function mayorHouse(g, state) {
   shadow(g, 1.75, 1.15, [0, 0.005, 0.05]);
   rbox(g, 2.2, 1.35, 1.5, building ? 0xF3E6CF : done ? 0xFFF0D2 : 0xFFF3E0, [0, 0.68, 0], { r: 0.12 });
   roof(g, 2.75, 1.05, 1.85, done ? 0xD9574B : building ? 0xDCCDB4 : 0xC2AE92, [0, 1.32, 0]);
+  if (WINTER) snowRoof(g, 2.75, 1.05, 1.85, [0, 1.32, 0], 0.58);
   rbox(g, 0.5, 0.74, 0.12, done ? 0x9B6B43 : WOOD, [0, 0.39, 0.75], { r: 0.08 });
   sphere(g, 0.035, [0.14, 0.38, 0.82], 0xF2C56A);
   mirrorX(s => {
     rbox(g, 0.44, 0.38, 0.1, done ? LIT : GLASS, [0.68 * s, 0.82, 0.75], { r: 0.06, rough: 0.25, emissive: done ? 0xFFD86A : null });
-    rbox(g, 0.5, 0.08, 0.16, CREAM, [0.68 * s, 0.6, 0.77], { r: 0.03 });
+    rbox(g, 0.5, 0.08, 0.16, WINTER ? SNOW : CREAM, [0.68 * s, 0.6, 0.77], { r: 0.03 });
   });
   // 지붕 창
   rbox(g, 0.42, 0.32, 0.1, done ? LIT : GLASS, [0, 1.62, 0.55], { r: 0.06, emissive: done ? 0xFFD86A : null });
@@ -167,12 +222,23 @@ function mayorHouse(g, state) {
     [-0.2, 0, 0.2].forEach((x, i) => cone(c, 0.08, i === 1 ? 0.28 : 0.22, [x, i === 1 ? 0.21 : 0.18, 0.12], 0xF7C948, { rough: 0.35 }));
     sphere(c, 0.05, [0, 0, 0.26], 0xE8706B);
     mirrorX(s => sphere(c, 0.035, [0.14 * s, 0, 0.24], 0x7FB8E6));
-    // 양옆 꽃 화분
-    mirrorX(s => {
-      cyl(g, 0.13, 0.1, 0.2, [1.25 * s, 0.1, 0.75], 0xD99A6C);
-      sphere(g, 0.16, [1.25 * s, 0.3, 0.75], 0x7CC47A);
-      [[0.05, 0.42, 0xF4A6C0], [-0.07, 0.37, 0xFFE08A], [0.09, 0.32, 0xFFFFFF]].forEach(([dx, y, col]) => sphere(g, 0.045, [1.25 * s + dx, y, 0.86], col));
-    });
+    if (WINTER) {
+      // 겨울: 문 위 큰 리스, 오른쪽 눈사람, 왼쪽 작은 크리스마스트리 화분
+      torus(g, 0.14, 0.05, [0, 0.86, 0.83], HOLLY);
+      [[-0.08, 0.76], [0.08, 0.76], [0, 0.73]].forEach(([dx, y]) => sphere(g, 0.035, [dx, y, 0.88], BERRY));
+      snowman(g, [1.28, 0.0, 0.72], 0.95);
+      cyl(g, 0.13, 0.1, 0.2, [-1.25, 0.1, 0.75], 0xD99A6C);
+      cone(g, 0.2, 0.42, [-1.25, 0.4, 0.75], 0x5FA36A);
+      cone(g, 0.12, 0.18, [-1.25, 0.5, 0.75], SNOW);
+      [[0.08, 0.32, BERRY], [-0.07, 0.42, 0xF7C948], [0.04, 0.5, 0x7FB8E6]].forEach(([dx, y, col]) => sphere(g, 0.035, [-1.25 + dx, y, 0.9], col));
+    } else {
+      // 양옆 꽃 화분
+      mirrorX(s => {
+        cyl(g, 0.13, 0.1, 0.2, [1.25 * s, 0.1, 0.75], 0xD99A6C);
+        sphere(g, 0.16, [1.25 * s, 0.3, 0.75], 0x7CC47A);
+        [[0.05, 0.42, 0xF4A6C0], [-0.07, 0.37, 0xFFE08A], [0.09, 0.32, 0xFFFFFF]].forEach(([dx, y, col]) => sphere(g, 0.045, [1.25 * s + dx, y, 0.86], col));
+      });
+    }
   }
   if (building) {
     const W = 0xC89A63;
@@ -196,12 +262,39 @@ function tree(g, kind) {
     sphere(g, 0.48, [0, 0.9, 0], 0x7CC47A);
     sphere(g, 0.3, [-0.3, 0.72, 0.15], 0x6DB86D);
     sphere(g, 0.28, [0.3, 0.75, 0.12], 0x86CC82);
-    [[0.18, 1.05, 0xF28B9B], [-0.2, 0.95, 0xF28B9B], [0.05, 0.75, 0xF28B9B]].forEach(([x, y, c]) => sphere(g, 0.05, [x, y, 0.45], c));
+    if (WINTER) {
+      // 둥근 나무: 위에 눈이 소복이, 빨간 열매
+      sphere(g, 0.4, [0, 1.24, 0.02], SNOW, { scale: [1.02, 0.5, 1.02], rough: 0.85 });
+      sphere(g, 0.24, [-0.3, 0.92, 0.16], SNOW, { scale: [1.02, 0.45, 1.02], rough: 0.85 });
+      sphere(g, 0.22, [0.3, 0.94, 0.13], SNOW, { scale: [1.02, 0.45, 1.02], rough: 0.85 });
+      [[0.18, 0.95, BERRY], [-0.2, 0.82, BERRY], [0.05, 0.72, BERRY]].forEach(([x, y, c]) => sphere(g, 0.05, [x, y, 0.45], c));
+    } else {
+      [[0.18, 1.05, 0xF28B9B], [-0.2, 0.95, 0xF28B9B], [0.05, 0.75, 0xF28B9B]].forEach(([x, y, c]) => sphere(g, 0.05, [x, y, 0.45], c));
+    }
   } else {
     cone(g, 0.5, 0.6, [0, 0.75, 0], 0x6DB86D);
     cone(g, 0.4, 0.5, [0, 1.05, 0], 0x7CC47A);
     cone(g, 0.28, 0.38, [0, 1.32, 0], 0x86CC82);
+    if (WINTER) {
+      // 뾰족 나무 = 크리스마스트리: 층마다 눈, 장식 공, 꼭대기 별
+      [[0.42, 0.24, 0.9], [0.33, 0.2, 1.18], [0.22, 0.16, 1.42]].forEach(([r, h, y]) => cone(g, r, h, [0, y, 0], SNOW, { rough: 0.85 }));
+      [[0.3, 0.62, BERRY], [-0.28, 0.66, 0xF7C948], [0.05, 0.58, 0x7FB8E6], [0.2, 0.92, 0xF7C948], [-0.18, 0.95, BERRY], [0.02, 1.22, 0x7FB8E6]]
+        .forEach(([x, y, c]) => sphere(g, 0.055, [x, y, 0.36 - Math.abs(x) * 0.4 - (y - 0.6) * 0.35], c, { rough: 0.3 }));
+      star(g, [0, 1.62, 0.04], 0.14);
+    }
   }
+}
+
+/** 별 (크리스마스트리 꼭대기) */
+function star(g, pos, r) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r;
+    i ? s.lineTo(rr * Math.cos(a), rr * Math.sin(a)) : s.moveTo(rr * Math.cos(a), rr * Math.sin(a));
+  }
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3 });
+  geo.translate(0, 0, -0.02);
+  return add(g, geo, 0xF7C948, pos, { rough: 0.3, emissive: 0xFFD86A });
 }
 
 function sign(g) {
@@ -209,6 +302,11 @@ function sign(g) {
   mirrorX(s => cyl(g, 0.06, 0.07, 0.85, [0.62 * s, 0.42, 0], 0xB98A5E));
   rbox(g, 2.05, 0.72, 0.14, 0xE7B877, [0, 0.92, 0.05], { r: 0.08 });
   mirrorX(s => sphere(g, 0.035, [0.62 * s, 1.15, 0.14], 0x9B6B43));
+  if (WINTER) {
+    // 팻말 위에 쌓인 눈 (글자 자리는 비운다)
+    rbox(g, 2.12, 0.13, 0.24, SNOW, [0, 1.3, 0.05], { r: 0.06, rough: 0.85 });
+    [-0.8, -0.2, 0.5, 0.85].forEach(x => sphere(g, 0.055, [x, 1.24, 0.15], SNOW, { scale: [1, 1.4, 1] }));
+  }
 }
 
 /* ───────── 스프라이트 카메라: 정사영, θ만큼 위에서 내려다봄 ─────────
@@ -261,45 +359,61 @@ function onRoad(x, y, pad) {
   return PATHS.some(p => p.slice(1).some((b, i) => distToSeg(x, y, p[i], b) < 13 + pad));
 }
 
+/** 바닥 색 (겨울: 눈밭, 사람이 다닌 길은 살짝 베이지, 언 연못) */
+const GROUND = WINTER
+  ? { base: 0xEEF4FA, hill1: 0xE6EEF6, hill2: 0xDAE5F0, road: 0xEADCC4, rim: 0xD6C6AA, pondRim: 0xE4EDF5, water: 0xC9E6F5, shine: 0xEFF8FD, bush: [0xF7FAFD, 0xEDF3F9, 0xE3ECF5], stone: 0xCBD5E0 }
+  : { base: 0xC3E6A4, hill1: 0xAEDA8F, hill2: 0xA1D282, road: 0xEEDDB6, rim: 0xE2CC9E, pondRim: 0xEBD9B0, water: 0x8FD0EE, shine: 0xBFE7F7, bush: [0x9FD283, 0x93CB79, 0xB2DE95], stone: 0xE6DFD2 };
+
 function ground(g) {
   const P = (x, y, h = 0) => [x, h, y];
-  add(g, new THREE.PlaneGeometry(400, 600), 0xC3E6A4, [150, 0, 220], { rot: [-Math.PI / 2, 0, 0], rough: 0.9 });
+  const C = GROUND;
+  add(g, new THREE.PlaneGeometry(400, 600), C.base, [150, 0, 220], { rot: [-Math.PI / 2, 0, 0], rough: 0.9 });
   // 언덕 두 겹
-  sphere(g, 1, P(150, 30), 0xAEDA8F, { scale: [210, 16, 95], rough: 0.8 });
-  sphere(g, 1, P(150, 18), 0xA1D282, { scale: [170, 24, 62], rough: 0.8 });
+  sphere(g, 1, P(150, 30), C.hill1, { scale: [210, 16, 95], rough: 0.8 });
+  sphere(g, 1, P(150, 18), C.hill2, { scale: [170, 24, 62], rough: 0.8 });
   // 길: 납작한 관 (언덕보다 위)
   const road = new THREE.Group(); road.position.y = 30; road.scale.y = 0.14; g.add(road);
-  PATHS.forEach(p => tube(road, p.map(([x, y]) => [x, 0, y]), 13, 0xEEDDB6, { rough: 0.85 }));
+  PATHS.forEach(p => tube(road, p.map(([x, y]) => [x, 0, y]), 13, C.road, { rough: 0.85 }));
   // 광장: 둥근 판 + 가장자리 돌
-  cyl(g, PLAZA.r, PLAZA.r, 4, P(PLAZA.x, PLAZA.y, 31), 0xEEDDB6, { rough: 0.85 });
-  torus(g, PLAZA.r, 2.4, P(PLAZA.x, PLAZA.y, 33), 0xE2CC9E, { rot: [Math.PI / 2, 0, 0], rough: 0.8 });
+  cyl(g, PLAZA.r, PLAZA.r, 4, P(PLAZA.x, PLAZA.y, 31), C.road, { rough: 0.85 });
+  torus(g, PLAZA.r, 2.4, P(PLAZA.x, PLAZA.y, 33), C.rim, { rot: [Math.PI / 2, 0, 0], rough: 0.8 });
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2, r = PLAZA.r - 9;
-    sphere(g, 1.8, P(PLAZA.x + r * Math.cos(a), PLAZA.y + r * Math.sin(a), 33.5), 0xE2CC9E, { scale: [1.3, 0.5, 1] });
+    sphere(g, 1.8, P(PLAZA.x + r * Math.cos(a), PLAZA.y + r * Math.sin(a), 33.5), C.rim, { scale: [1.3, 0.5, 1] });
   }
-  // 연못
-  sphere(g, 1, P(POND.x, POND.y, 32), 0xEBD9B0, { scale: [POND.rx + 5, 3, POND.ry + 5] });
-  sphere(g, 1, P(POND.x, POND.y, 34), 0x8FD0EE, { scale: [POND.rx, 1.5, POND.ry], rough: 0.15 });
-  sphere(g, 1, P(POND.x - 8, POND.y - 5, 36), 0xBFE7F7, { scale: [7, 0.5, 2.5], rough: 0.1 });
-  sphere(g, 1, P(POND.x + 10, POND.y + 4, 36), 0x7CC47A, { scale: [5, 0.6, 4] });
-  sphere(g, 1.6, P(POND.x + 11, POND.y + 3, 37), 0xF4A6C0);
-  // 풀 덤불 (길 밖에만)
+  // 연못 (겨울엔 꽁꽁 언 얼음판)
+  sphere(g, 1, P(POND.x, POND.y, 32), C.pondRim, { scale: [POND.rx + 5, 3, POND.ry + 5] });
+  sphere(g, 1, P(POND.x, POND.y, 34), C.water, { scale: [POND.rx, 1.5, POND.ry], rough: 0.15 });
+  sphere(g, 1, P(POND.x - 8, POND.y - 5, 36), C.shine, { scale: [7, 0.5, 2.5], rough: 0.1 });
+  if (WINTER) {
+    sphere(g, 1, P(POND.x + 9, POND.y + 6, 36), C.shine, { scale: [4, 0.5, 1.5], rough: 0.1 });
+  } else {
+    sphere(g, 1, P(POND.x + 10, POND.y + 4, 36), 0x7CC47A, { scale: [5, 0.6, 4] });
+    sphere(g, 1.6, P(POND.x + 11, POND.y + 3, 37), 0xF4A6C0);
+  }
+  // 덤불 (길 밖에만). 겨울엔 눈 덮인 덤불, 사이사이 초록 잎이 조금 보인다
   const r = seeded(7);
   for (let n = 0; n < 140; n++) {
     const x = r() * 300, y = r() * 440;
     if (onRoad(x, y, 4)) continue;
-    const s = 1.2 + r() * 1.6, c = [0x9FD283, 0x93CB79, 0xB2DE95][Math.floor(r() * 3)];
+    const s = 1.2 + r() * 1.6, c = C.bush[Math.floor(r() * 3)];
     [[-1.4, 0], [1.4, 0.3], [0, -1]].forEach(([dx, dy]) => sphere(g, s, P(x + dx * s, y + dy * s, 40), c, { scale: [1, 0.6, 1] }));
+    if (WINTER && n % 5 === 0) sphere(g, s * 0.55, P(x + s, y + s * 0.6, 39.5), 0x8FC58A, { scale: [1, 0.5, 1] });
   }
   // 돌멩이
   for (let n = 0; n < 40; n++) {
     const x = r() * 300, y = r() * 440;
     if (onRoad(x, y, 2)) continue;
-    sphere(g, 1.4 + r(), P(x, y, 40), 0xE6DFD2, { scale: [1.3, 0.6, 1] });
+    sphere(g, 1.4 + r(), P(x, y, 40), C.stone, { scale: [1.3, 0.6, 1] });
   }
-  // 꽃
+  // 꽃 (겨울엔 호랑가시: 초록 잎 + 빨간 열매)
   FLOWERS.forEach(([x, y, c]) => [[0, 0], [6, 3]].forEach(([dx, dy], k) => {
     const cx = x + dx, cy = y + dy, rr = k ? 2.2 : 2.6;
+    if (WINTER) {
+      [0, 2.1, 4.2].forEach(a => sphere(g, rr * 0.7, P(cx + rr * 0.8 * Math.cos(a), cy + rr * 0.8 * Math.sin(a), 42), HOLLY, { scale: [1.5, 0.4, 0.7], rot: [0, a, 0] }));
+      [[0, 0], [1.3, 0.8], [-0.9, 1]].forEach(([bx, by]) => sphere(g, rr * 0.38, P(cx + bx, cy + by, 43), BERRY));
+      return;
+    }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; sphere(g, rr * 0.62, P(cx + rr * 0.75 * Math.cos(a), cy + rr * 0.75 * Math.sin(a), 42), c, { scale: [1, 0.5, 1] }); }
     sphere(g, rr * 0.45, P(cx, cy, 43), 0xF7C948);
   }));
@@ -320,17 +434,18 @@ function groundLights(scene) {
 const OUT = {}, META = {};
 function renderAll() {
   const TH = 0.42; // 약 24도 위에서
-  OUT["ground.webp"] = render(ground, groundCamera(), 300, 440, 3, "image/webp", groundLights);
-  ROOFS.forEach((c, i) => { OUT[`house_${i}.png`] = render(g => house(g, c), spriteCamera(2.5, 60 / 52, TH, 0.75), 240, 208); });
-  OUT["house_empty.png"] = render(emptyLot, spriteCamera(2.5, 60 / 52, TH, 0.75), 240, 208);
+  const X = SUFFIX;
+  OUT[`ground${X}.webp`] = render(ground, groundCamera(), 300, 440, 3, "image/webp", groundLights);
+  ROOFS.forEach((c, i) => { OUT[`house_${i}${X}.png`] = render(g => house(g, c), spriteCamera(2.5, 60 / 52, TH, 0.75), 240, 208); });
+  OUT[`house_empty${X}.png`] = render(emptyLot, spriteCamera(2.5, 60 / 52, TH, 0.75), 240, 208);
   for (const st of ["empty", "building", "done"]) {
     const cam = spriteCamera(3.4, 100 / 92, TH, 1.0);
-    OUT[`mayor_${st}.png`] = render(g => mayorHouse(g, st), cam, 300, 276);
+    OUT[`mayor_${st}${X}.png`] = render(g => mayorHouse(g, st), cam, 300, 276);
     if (st === "building") META.mayorBuildingLabel = project(cam, [0, 0.42, 1.15]);
   }
-  ["round", "pine"].forEach(k => { OUT[`tree_${k}.png`] = render(g => tree(g, k), spriteCamera(1.4, 40 / 48, TH, 0.35, 0.88), 120, 144); });
+  ["round", "pine"].forEach(k => { OUT[`tree_${k}${X}.png`] = render(g => tree(g, k), spriteCamera(1.4, 40 / 48, TH, 0.35, 0.88), 120, 144); });
   const signCam = spriteCamera(2.5, 120 / 70, 0.2, 0.3, 0.92);
-  OUT["sign.png"] = render(sign, signCam, 240, 140);
+  OUT[`sign${X}.png`] = render(sign, signCam, 240, 140);
   META.signLabel = project(signCam, [0, 0.92, 0.13]);
   META.treeBaseAt = 0.88;
 }
@@ -342,11 +457,12 @@ const HOUSES = [[78, 182], [222, 182], [82, 262], [218, 262], [62, 58], [150, 40
 function preview() {
   const svg = document.getElementById("map");
   const img = (href, x, y, w, h) => `<image href="${href}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
-  let s = img(OUT["ground.webp"], 0, 0, 300, 440);
-  TREES.forEach(([x, y, k]) => { s += img(OUT[`tree_${k}.png`], x - 18, y + 12 - 0.88 * 43.2, 36, 43.2); });
+  const X = SUFFIX;
+  let s = img(OUT[`ground${X}.webp`], 0, 0, 300, 440);
+  TREES.forEach(([x, y, k]) => { s += img(OUT[`tree_${k}${X}.png`], x - 18, y + 12 - 0.88 * 43.2, 36, 43.2); });
   const items = [];
-  HOUSES.forEach(([x, y], i) => items.push([y, img(OUT[i < 9 ? `house_${i % 6}.png` : "house_empty.png"], x - 24, y - 0.85 * 41.6, 48, 41.6)]));
-  items.push([205, img(OUT["mayor_done.png"], 150 - 42, 205 - 0.85 * 77.3, 84, 77.3)]);
+  HOUSES.forEach(([x, y], i) => items.push([y, img(OUT[i < 9 ? `house_${i % 6}${X}.png` : `house_empty${X}.png`], x - 24, y - 0.85 * 41.6, 48, 41.6)]));
+  items.push([205, img(OUT[`mayor_done${X}.png`], 150 - 42, 205 - 0.85 * 77.3, 84, 77.3)]);
   items.sort((a, b) => a[0] - b[0]).forEach(([, t]) => { s += t; });
   svg.innerHTML = s;
 }

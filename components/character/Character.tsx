@@ -22,6 +22,7 @@ import {
   MOUTH_BY_ANSWER,
 } from "@/lib/character/parts";
 import type { Locale } from "@/lib/i18n/locale";
+import { WINTER } from "@/lib/season";
 import type { Parts } from "@/lib/types";
 import { styles } from "./styles";
 
@@ -55,21 +56,36 @@ const KNOWN: Record<keyof Parts, Set<string>> = {
 /** 겹치는 순서 (뒤 → 앞) */
 const ORDER = ["body", "eyes", "mouth", "item", "arms", "acc", "icon"] as const;
 
-/** 이 파츠 조합을 그릴 PNG 주소 목록 (겹치는 순서대로) */
-export function characterLayers(parts: Partial<Parts>): string[] {
+/** 겨울 산타 모자와 겹치는 머리 소품 (모자를 쓰면 안 그린다) */
+const HAT_LIKE_ACC = new Set(["helmet", "nightcap"]);
+
+/**
+ * 이 파츠 조합을 그릴 PNG 주소 목록 (겹치는 순서대로).
+ * 겨울(lib/season.ts)에는 몸이 정해지면 산타 옷을 입힌다: 몸 다음 winter_suit, 팔 다음 winter_hat
+ * (토끼는 귀를 모자 위에 한 번 더), 이장님(crown)은 왕관이 있어서 모자는 안 쓴다.
+ */
+export function characterLayers(parts: Partial<Parts>, { crown = false }: { crown?: boolean } = {}): string[] {
   const known = (slot: keyof Parts) => {
     const v = parts[slot];
     return v && KNOWN[slot].has(v) ? v : null;
   };
   const kind = known("body");
+  const santa = WINTER && kind !== null;
+  const hat = santa && !crown;
   const files: string[] = [];
   for (const slot of ORDER) {
-    if (slot === "body") files.push(kind ? `body_${kind}` : "base_blob");
-    else if (slot === "arms") {
+    if (slot === "body") {
+      files.push(kind ? `body_${kind}` : "base_blob");
+      if (santa) files.push("winter_suit");
+    } else if (slot === "arms") {
       if (kind) files.push(`arms_${kind}`);
+      if (hat) {
+        files.push("winter_hat");
+        if (kind === "rabbit") files.push("winter_ears_rabbit");
+      }
     } else {
       const v = known(slot);
-      if (v) files.push(`${slot}_${v}`);
+      if (v && !(slot === "acc" && hat && HAT_LIKE_ACC.has(v))) files.push(`${slot}_${v}`);
     }
   }
   return files.map((f) => `${BASE}/${f}.png`);
@@ -103,7 +119,7 @@ export function Character({
   locale = "ko",
 }: CharacterProps) {
   const { width, height } = CHARACTER_VIEWBOX;
-  const layers = characterLayers(parts);
+  const layers = characterLayers(parts, { crown });
   return (
     <svg
       // bounce 값이 바뀌면 다시 마운트되어 애니메이션이 처음부터 돈다

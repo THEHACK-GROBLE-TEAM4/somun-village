@@ -1,0 +1,38 @@
+/* 눈 내리는 효과 (components/village/Snowfall.tsx) */
+.snowfall {
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background: #fff;
+  /* 하얀 눈밭 위에서도 보이게 푸른 테두리 그림자 */
+  box-shadow: 0 0 2px 0.5px rgba(110, 145, 190, 0.55);
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(var(--drift), 55cqh, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(100cqh + 20px), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    animation: none;
+    transform: translate3d(0, var(--start), 0);
+  }
+}
